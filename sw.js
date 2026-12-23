@@ -1,6 +1,6 @@
 // Озвучка из кэша, остальное сначала из сети: новые уроки видны сразу, без сети работает последняя версия.
 const C = 'srpski-1';
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'style.css', 'engine.js', 'boot.js', 'app.js', 'lessons.bin', 'icon.png'].map(u => new Request(u, { cache: 'no-cache' }))))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
