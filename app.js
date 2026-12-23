@@ -191,7 +191,6 @@
   function route() {
     S = null; if (rec) rec.stop(); document.body.classList.remove('session'); const [p, id] = (location.hash.slice(1) || 'today').split('/');
     document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + (p === 'lesson' || p === 'hw' ? 'lessons' : p)));
-    if (window.KEEP_KEY) window.KEEP_KEY();
     mark(); ({ today, lessons, mistakes, lesson: () => lesson(id), hw: () => homework(id) }[p] || today)(); scrollTo(0, 0);
   }
   addEventListener('hashchange', route); route();
