@@ -92,6 +92,13 @@
   }
   // 'ok' точно, 'order' все слова верные, но порядок другой (в сербском он часто свободный), 'no'
   const check = (c, got) => { const all = [c.sr, ...(c.also || [])]; return all.some(x => norm(x) === norm(got)) ? 'ok' : all.some(x => bag(x) === bag(got)) ? 'order' : 'no'; };
-  const api = { words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
+  // Полоска записи, обе величины 0..1. Громкость по корню, чтобы тихая речь тоже была видна; тембр = центр тяжести спектра, 600–2800 Гц (подобрано по записи урока).
+  const loud = rms => Math.min(1, Math.sqrt(rms) * 1.7);
+  function timbre(db, hz) {
+    let a = 0, b = 0;
+    for (let i = Math.ceil(80 / hz); i < db.length && i * hz < 8000; i++) { const m = db[i] > -100 ? Math.pow(10, db[i] / 20) : 0; a += m * i * hz; b += m; }
+    return b ? clamp(Math.log(a / b / 600) / Math.log(2800 / 600), 0, 1) : 0;
+  }
+  const api = { loud, timbre, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
   if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);
