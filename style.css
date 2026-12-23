@@ -61,3 +61,6 @@ details summary{cursor:pointer;font-weight:600;padding:10px 0}
 .words{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 8px}.word{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:inherit;font:600 20px/1.2 system-ui;padding:12px 14px;min-height:48px;cursor:pointer}
 .words+p{margin:0}.read{font-size:20px;line-height:1.45}.read small{line-height:1.4;display:inline-block;margin-top:4px}
 input{width:100%;font:17px system-ui;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+
+.duo{display:grid;grid-template-columns:auto 1fr;gap:10px}.duo.one{grid-template-columns:1fr}#help{margin-top:12px}
+[hidden]{display:none!important}

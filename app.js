@@ -30,11 +30,11 @@
   async function record(btn) {
     if (rec) { rec.stop(); return; }
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [];
+      const at = S && S.q[S.i], s = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [];
       rec = new MediaRecorder(s);
       rec.ondataavailable = e => parts.push(e.data);
-      rec.onstop = () => { s.getTracks().forEach(t => t.stop()); if (mine) URL.revokeObjectURL(mine); mine = URL.createObjectURL(new Blob(parts, { type: rec.mimeType })); rec = null;
-        if (btn.isConnected) { btn.textContent = 'Записать заново'; btn.classList.remove('rec'); const m = $('#mine'); if (m) m.hidden = false; } };
+      rec.onstop = () => { s.getTracks().forEach(t => t.stop()); if (at !== (S && S.q[S.i])) { rec = null; return; } if (mine) URL.revokeObjectURL(mine); mine = URL.createObjectURL(new Blob(parts, { type: rec.mimeType })); rec = null;
+        if (btn.isConnected) { btn.textContent = 'Записать заново'; btn.classList.remove('rec'); } const m = $('#mine'); if (m) m.hidden = false; };
       rec.start(); btn.textContent = 'Стоп'; btn.classList.add('rec');
     } catch { btn.textContent = 'Нет доступа к микрофону'; btn.disabled = true; }
   }
@@ -107,11 +107,21 @@
   function start(list) { if (!list.length) return; document.body.classList.add('session'); S = { q: list, i: 0, total: list.length, miss: [], done: 0 }; card(); }
   const TASK = { say: 'Скажите вслух по-сербски', read: 'Прочитайте вслух, потом сравните', ear: 'Что вы слышите?', listen: 'Что вам сказали?', choice: 'Что подходит?', build: 'Соберите фразу', fix: 'Как сказать правильно?', talk: 'Ответьте вслух полным предложением' };
   const big = (html, raw) => `<p class="big ${E.plain(raw).length > 24 ? 'long' : ''}">${html}</p>`;
+  const tiles = (w, k) => { S.words = shuffle(w); S.line = []; return `<div class="chips line" id="line"></div><div class="chips" id="bank">${S.words.map((w, i) => `<button class="chip" data-chip="${i}">${sr(w, k)}</button>`).join('')}</div>`; };
+  const FORGOT_MSG = 'Карточка вернётся чуть позже', FORGOT = '<button class="sec" data-forgot>Не помню</button>', RECALL = ['say', 'talk', 'fix'];
+  function help() { // не помню или не могу говорить: то же задание, но касаниями
+    const c = S.q[S.i], h = E.help(c, CARDS); if (S.open || S.help) return; S.help = true; if (rec) rec.stop();
+    if (h.options) { S.opts = shuffle(h.options); S.right = c.sr; }
+    $('#ans').insertAdjacentHTML('beforebegin', `<div id="help">${h.options ? `<div class="opts">${S.opts.map((o, i) => `<button class="opt" data-opt="${i}">${sr(o, S.k)}</button>`).join('')}</div>` : tiles(h.words, S.k)}</div>`);
+    $('.task').textContent = h.options ? 'Выберите ответ' : c.type === 'talk' ? 'Соберите ответ из слов' : 'Соберите фразу из слов';
+    $('#foot').innerHTML = h.options ? `<div class="duo one">${FORGOT}</div>` : `<div class="duo">${FORGOT}<button class="main" data-check disabled>Проверить</button></div>`;
+    $('#foot').scrollIntoView({ block: 'end' });
+  }
   function card() {
     if (rec) rec.stop(); if (mine) { URL.revokeObjectURL(mine); mine = null; }
     const c = S.q[S.i]; if (!c) return finish();
     if (window.AUDIO) S.q.slice(S.i, S.i + 4).forEach(x => x.audio && Promise.resolve(url(src(x))).catch(() => {}));
-    S.open = false; S.ok = null;
+    S.open = false; S.help = false; S.right = c.answer;
     const k = c.id + (st[c.id]?.n || 0);
     let body = '', foot = '';
     if (c.type === 'say') body = big(esc(c.ru), c.ru) + (c.hint ? `<p class="mute">${esc(c.hint)}</p>` : '');
@@ -121,27 +131,30 @@
     if (c.type === 'ear') { S.opts = shuffle(c.pair); body = `<p><button class="play" data-src="${src(c)}">▶ Ещё раз</button></p><div class="opts two">${S.opts.map((o, i) => `<button class="opt" data-opt="${i}">${sr(o, k)}</button>`).join('')}</div>`; }
     if (c.type === 'listen') { S.opts = shuffle(c.options); body = `<p><button class="play" data-src="${src(c)}">▶ Ещё раз</button></p><div class="opts">${S.opts.map((o, i) => `<button class="opt" data-opt="${i}">${esc(o)}</button>`).join('')}</div>`; }
     if (c.type === 'choice') { S.opts = shuffle(c.options); body = big(sr(c.text, k).replace('___', '<span class="gap">&nbsp;</span>'), c.text) + `<p class="mute">${esc(c.ru)}</p><div class="opts">${S.opts.map((o, i) => `<button class="opt" data-opt="${i}">${sr(o, k)}</button>`).join('')}</div>`; }
-    if (c.type === 'build') { S.words = shuffle([...c.sr.replace(/[.,!?]/g, '').split(' '), ...(c.extra || [])]); S.line = []; body = big(esc(c.ru), c.ru) + `<div class="chips line" id="line"></div><div class="chips" id="bank">${S.words.map((w, i) => `<button class="chip" data-chip="${i}">${sr(w, k)}</button>`).join('')}</div>`; }
+    if (c.type === 'build') { body = big(esc(c.ru), c.ru) + tiles([...E.words(c.sr), ...(c.extra || [])], k); }
     const auto = ['ear', 'listen', 'choice', 'build'].includes(c.type);
-    if (['say', 'read', 'talk', 'fix'].includes(c.type)) foot = `<div class="row" style="margin-bottom:12px"><button class="play" data-rec>Записать себя</button></div>`;
-    if (!auto) foot += '<button class="main" data-show>Показать ответ</button>'; if (c.type === 'build') foot = '<button class="main" data-check disabled>Проверить</button>';
+    const recall = RECALL.includes(c.type);
+    if (!auto) foot = `<div class="row" style="margin-bottom:12px"><button class="play" data-rec>Записать себя</button>${recall ? `<button class="play" data-help>${E.words(c.sr).length < 3 ? 'Выбрать из вариантов' : 'Собрать из слов'}</button>` : ''}</div>`
+      + (recall ? `<div class="duo">${FORGOT}<button class="main" data-show>Показать ответ</button></div>` : '<button class="main" data-show>Показать ответ</button>');
+    if (c.type === 'build') foot = `<div class="duo">${FORGOT}<button class="main" data-check disabled>Проверить</button></div>`;
     main.innerHTML = `<div class="top"><button data-exit>Закрыть</button><div class="bar"><i style="width:${100 * S.done / S.total}%"></i></div><small class="mute">${Math.min(S.done + 1, S.total)} / ${S.total}</small></div>
       <div class="stage"><p class="task">${TASK[c.type]}${c.isNew ? ' <span class="tag">новое</span>' : ''}</p>${body}<div id="ans" aria-live="polite"></div></div><div id="foot">${foot}</div>`;
     if (c.type === 'ear' || c.type === 'listen') play(src(c));
     S.k = k;
   }
-  function answer(ok) {
-    const c = S.q[S.i]; if (S.open) return; S.open = true; S.ok = ok;
+  function answer(ok, verdict) { // ok: null = оценивает себя сам
+    const c = S.q[S.i]; if (S.open) return; S.open = true; if (rec) rec.stop();
+    if ($('#bank')) $('#bank').hidden = true; if (verdict === FORGOT_MSG && $('#line')) $('#line').hidden = true;
     const full = big(sr(c.sr, S.k), c.sr);
     const manual = ok === null;
-    $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : 'no'}">${ok ? 'Верно' : 'Неверно'}</p>`}${full}
+    $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : verdict ? 'mute' : 'no'}">${verdict || (ok ? 'Верно' : 'Неверно')}</p>`}${full}
       ${['read'].includes(c.type) || (c.type === 'ear' && c.ru) ? `<p>${esc(c.ru)}</p>` : c.type === 'listen' ? `<p>${esc(c.answer)}</p>` : ''}${c.note ? `<p class="mute">${txt(c.note)}</p>` : ''}
       <div class="row">${c.audio ? `<button class="play" data-src="${src(c)}">▶ Образец</button>` : ''}<button class="play" id="mine" data-mine ${mine ? '' : 'hidden'}>▶ Я</button></div>${c.audio ? `<p class="tts" style="margin-top:8px">${who(c)}</p>` : ''}</div>`;
     const g = manual ? [[1, 'Нет', 'не вспомнил'], [2, 'С трудом', 'или с ошибкой'], [3, 'Да', 'уверенно']] : null;
-    const recBtn = manual ? '<div class="row" style="margin-bottom:12px"><button class="play" data-rec>Записать себя</button></div>' : '';
-    $('#foot').innerHTML = manual ? recBtn + `<div class="grades">${g.map(([n, a, b]) => `<button data-grade="${n}">${a}<small>${b}</small></button>`).join('')}</div>` : `<button class="main" data-grade="${ok ? 3 : 1}">Дальше</button>`;
+    const recBtn = manual || RECALL.includes(c.type) ? '<div class="row" style="margin-bottom:12px"><button class="play" data-rec>Записать себя</button></div>' : '';
+    $('#foot').innerHTML = manual ? recBtn + `<div class="grades">${g.map(([n, a, b]) => `<button data-grade="${n}">${a}<small>${b}</small></button>`).join('')}</div>` : recBtn + `<button class="main" data-grade="${ok ? (S.help ? 2 : 3) : 1}">Дальше</button>`;
     if (c.audio && c.type !== 'ear' && c.type !== 'listen') play(src(c));
-    (manual ? $('#foot .grades button:last-child') : $('#foot button')).focus({ preventScroll: true });
+    (manual ? $('#foot .grades button:last-child') : $('#foot .main')).focus({ preventScroll: true });
     $('#foot').scrollIntoView({ block: 'end' });
   }
   function grade(g) {
@@ -170,14 +183,16 @@
     else if ('mine' in d) { if (mine) play(mine); }
     else if ('rec' in d) record(b);
     else if ('show' in d) answer(null);
+    else if ('help' in d) help();
+    else if ('forgot' in d) { document.querySelectorAll('.opt').forEach(o => o.disabled = true); answer(false, FORGOT_MSG); }
     else if ('exit' in d) { S = null; if (rec) rec.stop(); route(); }
     else if ('home' in d) { location.hash === '#today' ? route() : location.hash = '#today'; }
     else if (d.grade) grade(+d.grade);
-    else if (d.opt) { if (S.open) return; const c = S.q[S.i], v = S.opts[+d.opt], ok = v === c.answer; document.querySelectorAll('.opt').forEach((o, i) => { o.disabled = true; if (S.opts[i] === c.answer) o.classList.add('ok'); }); if (!ok) b.classList.add('no'); answer(ok); }
+    else if (d.opt) { if (S.open) return; const v = S.opts[+d.opt], ok = v === S.right; document.querySelectorAll('.opt').forEach((o, i) => { o.disabled = true; if (S.opts[i] === S.right) o.classList.add('ok'); }); if (!ok) b.classList.add('no'); answer(ok); }
     else if (d.chip) { const i = +d.chip; if (S.open) return; if (S.line.includes(i)) S.line = S.line.filter(x => x !== i); else S.line.push(i);
       document.querySelectorAll('#bank .chip').forEach(x => x.classList.toggle('used', S.line.includes(+x.dataset.chip)));
       $('#line').innerHTML = S.line.map(j => `<button class="chip" data-chip="${j}">${sr(S.words[j], S.k)}</button>`).join(''); $('[data-check]').disabled = !S.line.length; }
-    else if ('check' in d) { const c = S.q[S.i], norm = s => E.plain(s).replace(/[.,!?]/g, '').toLowerCase(), got = norm(S.line.map(j => S.words[j]).join(' ')); answer([c.sr, ...(c.also || [])].some(x => norm(x) === got)); }
+    else if ('check' in d) { const r = E.check(S.q[S.i], S.line.map(j => S.words[j]).join(' ')); answer(r !== 'no', r === 'order' ? 'Слова верные, сравните порядок' : ''); }
     else if (d.seek) { const v = $('#v'), t = +d.seek; if (v && (!d.lesson || location.hash.includes(d.lesson))) seek(v, t); else { location.hash = '#lesson/' + d.lesson; setTimeout(() => $('#v') && seek($('#v'), t), 80); } }
   });
   function seek(v, t) { v.scrollIntoView({ block: 'center' }); const go = () => { v.currentTime = t; v.play().catch(() => {}); }; if (v.readyState) go(); else { v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } }

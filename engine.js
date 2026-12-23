@@ -72,6 +72,26 @@
   function warmup(cards, st, now, size = 8) { // перед уроком: самые шаткие из уже виденных
     return interleave(cards.filter(c => st[c.id]).sort((a, b) => (st[b.id].bad - st[a.id].bad) || (st[a.id].s - st[b.id].s)).slice(0, size));
   }
-  const api = { toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
+  // Помощь в карточках «скажите вслух»: длинную фразу собрать из слов, короткую выбрать из трёх.
+  const words = s => s.replace(/[.,!?:;«»„“"—]/g, ' ').split(/\s+/).filter(Boolean);
+  const norm = s => words(plain(s)).join(' ').toLowerCase();
+  const bag = s => norm(s).split(' ').sort().join(' ');
+  function help(c, cards) {
+    const own = words(c.sr), has = new Set(own.map(norm)), uniq = a => a.filter((x, i) => a.findIndex(y => norm(y) === norm(x)) === i);
+    const others = cards.filter(x => x.id !== c.id && x.type !== 'ear' && x.sr);
+    if (own.length < 3) {
+      const near = x => (x.tag === c.tag ? 0 : 2) + (words(x.sr).length === own.length ? 0 : 1);
+      const pool = others.filter(x => words(x.sr).length < 3 && norm(x.sr) !== norm(c.sr)).sort((a, b) => near(a) - near(b));
+      return { options: [c.sr, ...uniq(pool.map(x => x.sr)).slice(0, 2)] };
+    }
+    if (c.type === 'talk') return { words: own }; // ответ свободный, лишние слова только запутают
+    const pool = others.filter(x => x.tag !== c.tag).flatMap(x => words(x.sr)).filter(w => w === w.toLowerCase());
+    const at = pool.length && [...c.id].reduce((h, x) => (h * 31 + x.charCodeAt(0)) >>> 0, 7) % pool.length; // у каждой карточки свои лишние слова
+    const extra = uniq([...(c.extra || []), ...(c.said ? words(c.said) : []), ...pool.slice(at), ...pool.slice(0, at)].filter(w => !has.has(norm(w)))).slice(0, 2);
+    return { words: [...own, ...extra] };
+  }
+  // 'ok' точно, 'order' все слова верные, но порядок другой (в сербском он часто свободный), 'no'
+  const check = (c, got) => { const all = [c.sr, ...(c.also || [])]; return all.some(x => norm(x) === norm(got)) ? 'ok' : all.some(x => bag(x) === bag(got)) ? 'order' : 'no'; };
+  const api = { words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
   if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);
