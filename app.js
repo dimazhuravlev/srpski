@@ -135,13 +135,14 @@
     const c = S.q[S.i]; if (S.open) return; S.open = true;
     if ($('#bank')) $('#bank').hidden = true; if (verdict === FORGOT_MSG && $('#line')) $('#line').hidden = true;
     const full = big(sr(c.sr, S.k), c.sr);
+    const heard = c.type === 'ear' || c.type === 'listen'; // у заданий на слух кнопка уже есть сверху
     const manual = ok === null; if (!manual && verdict !== FORGOT_MSG) buzz(ok ? GOOD : WRONG);
     $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : verdict ? 'mute' : 'no'}">${verdict || (ok ? 'Верно' : 'Неверно')}</p>`}${full}
       ${c.type === 'ear' && c.ru ? `<p>${esc(c.ru)}</p>` : c.type === 'listen' ? `<p>${esc(c.answer)}</p>` : ''}${c.note ? `<p class="mute">${txt(c.note)}</p>` : ''}
-      ${c.audio ? `<div class="row"><button class="play" data-src="${src(c)}">▶ Послушать</button></div>` : ''}</div>`;
+      ${c.audio && !heard ? `<div class="row"><button class="play" data-src="${src(c)}">▶ Послушать</button></div>` : ''}</div>`;
     const g = manual ? [[1, 'Нет'], [2, 'С трудом'], [3, 'Да']] : null;
     $('#foot').innerHTML = manual ? `<p class="mute" style="margin-bottom:8px">Вспомнили?</p><div class="grades">${g.map(([n, a]) => `<button data-grade="${n}">${a}</button>`).join('')}</div>` : `<button class="main" data-grade="${ok ? (S.help ? 2 : 3) : 1}">Дальше</button>`;
-    if (c.audio && c.type !== 'ear' && c.type !== 'listen') play(src(c));
+    if (c.audio && !heard) play(src(c));
     (manual ? $('#foot .grades button:last-child') : $('#foot .main')).focus({ preventScroll: true });
     $('#foot').scrollIntoView({ block: 'end' });
   }
