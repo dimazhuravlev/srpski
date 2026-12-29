@@ -162,6 +162,24 @@
       <p style="margin-top:24px"><button class="main" data-home>На главную</button></p>`;
   }
 
+  /* сжатие под пальцем: короткое касание тоже успевает сыграть, а если экран сменился, возврат доигрывает новая кнопка на том же месте */
+  const PRESS = 'button,nav a,.hw,.list a,summary'; let held = null;
+  document.addEventListener('pointerdown', e => {
+    const el = e.button ? null : e.target.closest(PRESS); if (!el || el.disabled) return;
+    letGo(); el.classList.add('press'); held = { el, t: e.timeStamp, x: e.clientX, y: e.clientY };
+  });
+  function letGo(e) {
+    const h = held; if (!h) return; held = null;
+    setTimeout(() => {
+      if (!h.el.isConnected && h.el.matches('.main')) {
+        const n = document.elementFromPoint(h.x, h.y)?.closest('button.main');
+        if (n) { n.style.transition = 'none'; n.classList.add('press'); n.offsetWidth; n.style.transition = ''; n.classList.remove('press'); }
+      }
+      if (held?.el !== h.el) h.el.classList.remove('press');
+    }, e ? Math.max(40, 110 - (e.timeStamp - h.t)) : 0);
+  }
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, letGo)); addEventListener('blur', () => letGo());
+
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (!('opt' in b.dataset || 'check' in b.dataset)) buzz(TAP); // на ответ отклик свой, см. answer
