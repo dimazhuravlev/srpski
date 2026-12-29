@@ -92,6 +92,13 @@
   }
   // 'ok' точно, 'order' все слова верные, но порядок другой (в сербском он часто свободный), 'no'
   const check = (c, got) => { const all = [c.sr, ...(c.also || [])]; return all.some(x => norm(x) === norm(got)) ? 'ok' : all.some(x => bag(x) === bag(got)) ? 'order' : 'no'; };
-  const api = { words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
+  // Перенос прогресса: по каждой карточке остаётся запись, где повторений больше (при равенстве более свежая).
+  function merge(a, b) {
+    const out = { ...a }, good = x => x && ['s', 'd', 'last', 'due', 'n'].every(k => Number.isFinite(x[k]));
+    for (const [k, x] of Object.entries(b || {})) if (good(x) && (!good(out[k]) || x.n > out[k].n || (x.n === out[k].n && x.last > out[k].last))) out[k] = x;
+    return out;
+  }
+
+  const api = { merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
   if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);

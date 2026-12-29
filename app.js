@@ -72,7 +72,26 @@
       <button class="main" data-hw="${l.id}">${hwDone(l.id) ? 'Вернуть в работу' : 'Отправлено преподавателю'}</button>`;
   }
   function lessons() {
-    main.innerHTML = `<h1>Уроки</h1><ul class="list">${L.map(l => `<li><a href="#lesson/${l.id}" style="color:inherit;text-decoration:none;display:block"><h3>${l.n}. ${esc(l.title)}</h3><span class="mute">${new Date(l.id.slice(0, 10) + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })}. ${esc(l.summary)}</span></a></li>`).join('')}</ul>`;
+    main.innerHTML = `<h1>Уроки</h1><ul class="list">${L.map(l => `<li><a href="#lesson/${l.id}" style="color:inherit;text-decoration:none;display:block"><h3>${l.n}. ${esc(l.title)}</h3><span class="mute">${new Date(l.id.slice(0, 10) + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })} ${esc(l.summary)}</span></a></li>`).join('')}</ul>
+      <h2>Прогресс</h2><div class="row"><button class="sec" data-copy>Скопировать</button><button class="sec" data-paste>Вставить</button></div><p class="mute" id="moved" aria-live="polite" style="margin-top:12px"></p>`;
+  }
+  /* перенос прогресса в другую установку: текстом через буфер обмена */
+  const moved = t => { const p = $('#moved'); if (p) p.textContent = t; };
+  const count = o => CARDS.filter(c => o[c.id]).length;
+  async function copyProgress() {
+    const n = count(st); if (!n) return moved('Копировать пока нечего');
+    const t = JSON.stringify({ srpski: 1, state: st, hw: load('sr.hw', {}), script });
+    try { await navigator.clipboard.writeText(t); moved(`Скопировано: ${pl(n, 'карточка', 'карточки', 'карточек')}`); }
+    catch { prompt('Скопируйте этот текст', t); }
+  }
+  async function pasteProgress() {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch { t = prompt('Вставьте скопированный текст') || ''; }
+    if (!t) return;
+    let o; try { o = JSON.parse(t); } catch {}
+    if (!o || o.srpski !== 1 || !o.state || typeof o.state !== 'object') return moved('Это не прогресс. Сначала нажмите «Скопировать» в старом приложении');
+    st = E.merge(st, o.state); save('sr.state', st); save('sr.hw', { ...o.hw, ...load('sr.hw', {}) });
+    if (['mix', 'cyr', 'lat'].includes(o.script)) { script = o.script; save('sr.script', script); mark(); }
+    moved(`Готово, в прогрессе ${pl(count(st), 'карточка', 'карточки', 'карточек')}`);
   }
   const playBtn = (l, x) => x.audio ? `<button class="play mini" data-src="${x.audio}" aria-label="Послушать">▶</button>` : '';
   const mistakeLi = (l, m) => `<li><div class="pair"><div>${m.said ? `<span class="said">${esc(script === 'lat' ? E.toLatin(m.said) : m.said)}</span> ` : ''}<strong>${m.right ? sr(m.right, 'm' + m.right) : esc(m.title)}</strong></div>${l.video && m.t != null ? `<button class="play mini" data-seek="${m.t}" data-lesson="${l.id}">${mmss(m.t)}</button>` : ''}</div><p class="mute" style="margin:4px 0 0">${txt(m.why)}</p></li>`;
@@ -131,13 +150,15 @@
     if (c.type === 'ear' || c.type === 'listen') play(src(c));
     S.k = k;
   }
+  const icon = (c, d) => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="${d}"/></svg>`;
+  const YES = icon('yes', 'M7 12.5l3.4 3.4L17 9'), NO = icon('nope', 'M8 8l8 8M16 8l-8 8');
   function answer(ok, verdict) { // ok: null = оценивает себя сам
     const c = S.q[S.i]; if (S.open) return; S.open = true;
     if ($('#bank')) $('#bank').hidden = true; if (verdict === FORGOT_MSG && $('#line')) $('#line').hidden = true;
     const full = big(sr(c.sr, S.k), c.sr);
     const heard = c.type === 'ear' || c.type === 'listen'; // у заданий на слух кнопка уже есть сверху
     const manual = ok === null; if (!manual && verdict !== FORGOT_MSG) buzz(ok ? GOOD : WRONG);
-    $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : verdict ? 'mute' : 'no'}">${verdict || (ok ? 'Верно' : 'Неверно')}</p>`}${full}
+    $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : verdict ? 'mute' : 'no'}">${ok ? YES : verdict ? '' : NO}<span>${verdict || (ok ? 'Верно' : 'Неверно')}</span></p>`}${full}
       ${c.type === 'ear' && c.ru ? `<p>${esc(c.ru)}</p>` : c.type === 'listen' ? `<p>${esc(c.answer)}</p>` : ''}${c.note ? `<p class="mute">${txt(c.note)}</p>` : ''}
       ${c.audio && !heard ? `<div class="row"><button class="play" data-src="${src(c)}">▶ Послушать</button></div>` : ''}</div>`;
     const g = manual ? [[1, 'Нет'], [2, 'С трудом'], [3, 'Да']] : null;
@@ -183,6 +204,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (!('opt' in b.dataset || 'check' in b.dataset)) buzz(TAP); // на ответ отклик свой, см. answer
+    if ('copy' in b.dataset) return copyProgress(); if ('paste' in b.dataset) return pasteProgress(); // буфер доступен только сразу после касания
     if (SWITCH && e.isTrusted) setTimeout(() => b.isConnected && press(b)); else press(b); // щелчок пропадёт, если перерисовать экран сразу
   });
   function press(b) {

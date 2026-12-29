@@ -1,5 +1,5 @@
 :root{color-scheme:light dark;
-/* основной цвет: белый (в светлой теме чёрный), оттенки только прозрачностью. Зелёный и оранжевый только у букв: мягкие и твёрдые звуки */
+/* основной цвет: белый (в светлой теме чёрный), оттенки только прозрачностью. Зелёный и оранжевый у букв: мягкие и твёрдые звуки; ещё зелёная галочка у «Верно» */
 --bg:#f5f5f5;--card:#fff;--ink:#111;--mute:rgb(0 0 0/.6);--line:rgb(0 0 0/.12);--fill:rgb(0 0 0/.07);--btn:#111;--btn-ink:#fff;
 --soft:#0b7a5c;--hard:#c2410c;--bad:#b3261e;--bad-bg:#fbeae8;
 /* весь текст: три стиля, одно начертание */
@@ -66,7 +66,7 @@ button,nav a,.hw,.list a,summary{transition:scale .24s cubic-bezier(.2,.8,.2,1);
 .duo{display:grid;grid-template-columns:auto 1fr;gap:10px}.duo.one{grid-template-columns:1fr}#help{margin-top:12px}
 .play{background:var(--fill)}
 .play.mini{min-height:44px;min-width:44px;padding:8px 14px;flex:none}
-.verdict{margin:16px 0 4px}.verdict.no{color:var(--bad)}
+.verdict{margin:16px 0 6px;display:flex;align-items:center;gap:8px}.verdict svg{width:24px;height:24px;flex:none;fill:none;stroke:var(--bg);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.verdict circle{stroke:none}.yes circle{fill:var(--soft)}.nope circle{fill:var(--bad)}.verdict.no{color:var(--bad)}
 video{width:100%;border-radius:24px;background:#000;display:block;aspect-ratio:1728/1116}
 .chap{display:flex;gap:14px;width:100%;text-align:left;background:none;border:0;padding:10px 0}.chap span{color:var(--mute);font-variant-numeric:tabular-nums;min-width:46px}
 .dlg{display:grid;gap:10px}.dlg div p{margin:0}.dlg .me{padding-left:28px}
