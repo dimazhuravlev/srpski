@@ -145,7 +145,7 @@
     if (h.options) { S.opts = shuffle(h.options); S.right = c.sr; }
     $('#ans').insertAdjacentHTML('beforebegin', `<div id="help">${h.options ? `<div class="opts">${S.opts.map((o, i) => `<button class="opt" data-opt="${i}">${sr(o, S.k)}</button>`).join('')}</div>` : tiles(h.words, S.k)}</div>`);
     $('.task').textContent = h.options ? 'Выберите ответ' : 'Соберите фразу из слов';
-    $('#foot').innerHTML = h.options ? `<div class="duo one">${FORGOT}</div>` : `<div class="duo">${FORGOT}<button class="main" data-check disabled>Проверить</button></div>`;
+    $('#foot').innerHTML = h.options ? `<div class="duo">${FORGOT}</div>` : `<div class="duo">${FORGOT}<button class="main" data-check disabled>Проверить</button></div>`;
     $('#foot').scrollIntoView({ block: 'end' });
   }
   function card() {
@@ -170,8 +170,8 @@
     if (c.type === 'choice') { S.opts = shuffle(c.options); body = flip(sr(c.text, k).replace('___', '<span class="gap">&nbsp;</span>'), ruOf(c), size(c.text)) + `${c.tr ? `<p class="mute">${esc(c.ru)}</p>` : ''}<div class="opts">${S.opts.map((o, i) => `<button class="opt" data-opt="${i}">${sr(o, k)}</button>`).join('')}</div>`; }
     if (c.type === 'build') { body = big(esc(c.ru), c.ru) + tiles([...E.words(c.sr), ...(c.extra || [])], k); }
     if (c.type === 'order') body = tiles(c.sr.split('\n'), k, 'col');
-    if (STEPS.includes(c.type)) { body = `${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.type === 'story' ? again(c) : ''}<div id="play">${c.type === 'pairs' ? pairs(c, k) : c.type === 'sort' ? sorts(c, k) : '<div class="dlg" id="chat"></div><div id="say"></div>'}</div>`; foot = `<div class="duo one">${FORGOT}</div>`; }
-    if (RECALL.includes(c.type)) foot = `<div class="row" style="margin-bottom:12px"><button class="play" data-help>${E.words(c.sr).length < 3 ? 'Выбрать из вариантов' : 'Собрать из слов'}</button></div><div class="duo">${FORGOT}<button class="main" data-show>Показать ответ</button></div>`;
+    if (STEPS.includes(c.type)) { body = `${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.type === 'story' ? again(c) : ''}<div id="play">${c.type === 'pairs' ? pairs(c, k) : c.type === 'sort' ? sorts(c, k) : '<div class="dlg" id="chat"></div><div id="say"></div>'}</div>`; foot = `<div class="duo">${FORGOT}</div>`; }
+    if (RECALL.includes(c.type)) foot = `<div class="duo trio">${FORGOT}<button class="sec" data-help>Подсказка</button><button class="main" data-show>Показать ответ</button></div>`;
     if (['build', 'blocks', 'order', 'num'].includes(c.type)) foot = `<div class="duo">${FORGOT}<button class="main" data-check disabled>Проверить</button></div>`;
     main.innerHTML = `<div class="top"><button data-exit>Закрыть</button><div class="bar"><i style="width:${100 * S.done / S.total}%"></i></div><small class="mute">${Math.min(S.done + 1, S.total)} / ${S.total}</small></div>
       <div class="stage"><p class="task">${task(c)}${c.isNew ? ' <span class="tag">новое</span>' : ''}</p>${body}<div id="ans" aria-live="polite"></div></div><div id="foot">${foot}</div>`;

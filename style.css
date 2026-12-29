@@ -60,7 +60,8 @@ button,nav a,.hw,.list a,summary,.flip{transition:scale .24s cubic-bezier(.2,.8,
 .chips{display:flex;flex-wrap:wrap;gap:8px;min-height:56px}.line{border-bottom:2px solid var(--line);margin-bottom:16px;padding-bottom:8px}
 .chip{padding:10px 18px}.chip.used{visibility:hidden}
 .grades{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grades button{padding:12px 6px}
-.duo{display:grid;grid-template-columns:auto 1fr;gap:10px}.duo.one{grid-template-columns:1fr}#help{margin-top:12px}
+/* нижние кнопки: «Проверить» во всю ширину, над ней остальные поровну */
+.duo{display:grid;gap:8px}#help{margin-top:12px}
 /* сербский текст и его перевод лежат друг на друге, касание меняет их местами */
 .flip{display:grid;position:relative;cursor:pointer;border-radius:12px;-webkit-user-select:none;user-select:none}.flip .in{-webkit-user-select:text;user-select:text}
 .flip>div{grid-area:1/1;transition:opacity .22s ease,visibility .22s}.flip .tr,.flip.on>div:first-child{opacity:0;visibility:hidden}.flip.on .tr{opacity:1;visibility:visible}
@@ -71,9 +72,9 @@ button,nav a,.hw,.list a,summary,.flip{transition:scale .24s cubic-bezier(.2,.8,
 .in{font:inherit;color:inherit;letter-spacing:inherit;background:var(--card);border:0;border-radius:var(--pill);box-shadow:inset 0 0 0 1px var(--line);padding:12px 20px;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
 .in:focus{outline:0;box-shadow:inset 0 0 0 2px var(--ink)}.in:disabled{opacity:1;-webkit-text-fill-color:currentColor}
 .in.ok{box-shadow:inset 0 0 0 2px var(--ink);background:var(--fill)}.in.no{box-shadow:inset 0 0 0 1.5px var(--bad);background:var(--bad-bg)}
-.area{display:block;width:100%;resize:none}.big .in,.lines .in{padding:5px 8px;border-radius:14px;text-align:center;line-height:1.25}.lines{white-space:pre-line;line-height:2.3}.big:has(.in){line-height:1.85}#ai{flex:1}
+.area{display:block;width:100%;resize:none}.big .in,.lines .in{padding:5px 8px;border-radius:14px;text-align:center;line-height:1.25}.lines{white-space:pre-line;line-height:2.3}.big .in{padding:3px 8px}.big:has(.in){line-height:1.85}#ai{flex:1}
 .keys{display:flex;gap:8px;margin-top:10px}.keys .chip{flex:1;max-width:64px;min-width:0;min-height:44px;padding:8px 0}
-.trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.trio button{padding:12px 2px;white-space:nowrap}
+.trio{grid-template-columns:repeat(2,minmax(0,1fr))}.trio .main{grid-column:1/-1}
 .kb .stage{min-height:0;padding:8px 0;justify-content:flex-start}.kb main{padding-bottom:10px}
 .play{background:var(--fill)}
 .play.mini{min-height:44px;min-width:44px;padding:8px 14px;flex:none}
@@ -106,7 +107,7 @@ details summary{cursor:pointer;padding:10px 0}
 .hw{display:block;text-decoration:none}
 .words{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 8px}.words+p{margin:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.press{scale:none!important;opacity:.6}}
-@media (max-width:350px){.trio{gap:5px}.trio button{letter-spacing:-.04em;padding:12px 0}nav{gap:12px}header{gap:8px}}
+@media (max-width:350px){nav{gap:12px}header{gap:8px}}
 /* отклик на iPhone: вибрирует только настоящее касание системного переключателя, поэтому его подпись лежит поверх кнопки */
 .hp{position:absolute;inset:0;border-radius:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:disabled .hp{pointer-events:none}
 #hp{position:fixed;top:0;left:0;opacity:0;pointer-events:none}
