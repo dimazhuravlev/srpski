@@ -117,7 +117,7 @@
     main.innerHTML = `<h1>Уроки</h1><ul class="list">${L.map(l => `<li><a href="#lesson/${l.id}" style="color:inherit;text-decoration:none;display:block"><h3>${l.n}. ${esc(l.title)}</h3><span class="mute">${new Date(l.id.slice(0, 10) + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })}. ${esc(l.summary)}</span></a></li>`).join('')}</ul>`;
   }
   const playBtn = (l, x) => x.audio ? `<button class="play mini" data-src="${x.audio}" aria-label="Послушать">▶</button>` : '';
-  const mistakeLi = (l, m) => `<li><div class="pair"><div>${m.said ? `<span class="said">${esc(m.said)}</span> ` : ''}<strong>${m.right ? sr(m.right, 'm' + m.right) : esc(m.title)}</strong></div>${l.video && m.t != null ? `<button class="play mini" data-seek="${m.t}" data-lesson="${l.id}">${mmss(m.t)}</button>` : ''}</div><p class="mute" style="margin:4px 0 0">${txt(m.why)}</p></li>`;
+  const mistakeLi = (l, m) => `<li><div class="pair"><div>${m.said ? `<span class="said">${esc(script === 'lat' ? E.toLatin(m.said) : m.said)}</span> ` : ''}<strong>${m.right ? sr(m.right, 'm' + m.right) : esc(m.title)}</strong></div>${l.video && m.t != null ? `<button class="play mini" data-seek="${m.t}" data-lesson="${l.id}">${mmss(m.t)}</button>` : ''}</div><p class="mute" style="margin:4px 0 0">${txt(m.why)}</p></li>`;
   function lesson(id) {
     const l = L.find(x => x.id === id); if (!l) return lessons();
     const dlg = d => `<div class="panel"><div class="pair" style="margin-bottom:12px"><h3>${esc(d.title)}</h3>${d.isNew ? '<span class="tag">новое</span>' : ''}</div><div class="dlg">${d.lines.map((x, i) => `<div class="pair ${(x.side ? x.side === 'b' : i % 2) ? 'me' : ''}"><div><p>${sr(x.sr, d.title)}</p><p class="mute"><small>${esc(x.ru)}</small></p></div>${playBtn(l, x)}</div>`).join('')}</div></div>`;
@@ -125,6 +125,7 @@
       <button class="main" data-go="lesson" data-id="${l.id}">Пройти карточки урока (${l.cards.length})</button>${l.homework ? `<div style="margin-top:16px">${hwLink(l)}</div>` : ''}
       <h2>Что исправить</h2><ul class="list">${l.mistakes.map(m => mistakeLi(l, m)).join('')}</ul>
       <h2>Правила урока</h2>${l.rules.map(r => `<details><summary>${esc(r.title)}</summary><p>${txt(r.body)}</p><ul class="list">${r.examples.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru || '')}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>`).join('')}
+      ${l.words && l.words.length ? `<h2>Слова</h2><details><summary>Слова урока (${l.words.length})</summary><ul class="list">${l.words.map(x => `<li class="pair"><span>${sr(x.sr, 'word')} <span class="mute">${esc(x.ru)}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>` : ''}
       <h2>Диалоги</h2>${l.dialogues.map(dlg).join('')}
       <h2>О себе</h2><p class="mute">Прочитайте вслух, потом закройте текст и расскажите сами.</p><div class="panel">${l.about.map(x => `<div class="pair" style="margin-bottom:10px"><div>${sr(x.sr, 'about')}<br><small class="mute">${esc(x.ru)}</small></div>${playBtn(l, x)}</div>`).join('')}</div>
       <h2>Спросить на следующем уроке</h2><ul>${l.ask.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
