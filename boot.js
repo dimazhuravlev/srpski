@@ -4,14 +4,14 @@
   const K = 'V_LNi0NdtCJuDVLM4c_3zQ', main = document.getElementById('main');
   const bytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '=='), c => c.charCodeAt(0));
   let aes;
-  const open = async u => { const r = await fetch(u); if (!r.ok) throw new Error('net'); const b = new Uint8Array(await r.arrayBuffer()); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, aes, b.subarray(12)); };
+  const open = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error('net'); const b = new Uint8Array(await r.arrayBuffer()); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, aes, b.subarray(12)); };
   const cache = new Map();
   window.AUDIO = p => { if (!cache.has(p)) cache.set(p, open(p).then(b => URL.createObjectURL(new Blob([b], { type: 'audio/mp4' }))).catch(e => { cache.delete(p); throw e; })); return cache.get(p); };
   const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.body.append(s); });
   async function start() {
     try {
       aes = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', bytes(K)), 'AES-GCM', false, ['decrypt']);
-      window.LESSONS = JSON.parse(new TextDecoder().decode(await open('lessons.bin')));
+      window.LESSONS = JSON.parse(new TextDecoder().decode(await open('lessons.bin', { cache: 'no-cache' })));
     } catch {
       main.innerHTML = '<h1>Уроки не загрузились</h1><p class="mute">Проверьте интернет и попробуйте ещё раз.</p><button class="main">Обновить</button>';
       main.querySelector('button').onclick = () => location.reload(); return;
