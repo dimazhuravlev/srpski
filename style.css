@@ -107,9 +107,9 @@ details summary{cursor:pointer;padding:10px 0}
 button.skill{width:100%;border:0;background:none;padding:10px 0;min-height:48px;text-align:left}
 .session main{overflow-x:clip}
 .fc{position:relative;flex:1;display:grid;max-height:460px;width:100%;margin:auto;touch-action:pan-y;transition:transform .2s cubic-bezier(.2,.8,.2,1)}.fc.go{transition:transform .2s ease-in,opacity .2s;opacity:0}
-.fc .flip{perspective:1200px;border-radius:36px}.fc .flip>div{background:var(--face);border-radius:36px;padding:28px 24px 88px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:1;visibility:visible;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .45s cubic-bezier(.3,.7,.2,1);min-width:0}
+.fc .flip{perspective:1200px;border-radius:36px;scale:none}.fc .flip>div{background:var(--face);border-radius:36px;padding:28px 24px 88px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:1;visibility:visible;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .45s cubic-bezier(.3,.7,.2,1);min-width:0}
 .fc .flip>.tr,.fc .flip.on>div:first-child{transform:rotateY(180deg)}.fc .flip.on>.tr{transform:none}.fc .flip.on>div:first-child{transform:rotateY(-180deg)}
-.fc p{max-width:100%}.fc .big{margin:0 0 6px}.fc .eg{margin:18px 0 0}.fc .tag{margin-bottom:14px}.fc>.play{position:absolute;bottom:24px;left:50%;translate:-50% 0;width:56px;min-height:48px}
+.fc p{width:100%}.fc .big{margin:0 0 6px}.fc .eg{margin:18px 0 0}.fc .tag{margin-bottom:14px}.fc>.play{position:absolute;bottom:24px;left:50%;translate:-50% 0;width:56px;height:56px;padding:0;border-radius:50%}
 .mark{position:absolute;top:24px;left:0;right:0;pointer-events:none}.mark svg{position:absolute;width:40px;height:40px;fill:none;stroke:var(--bg);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.mark circle{stroke:none}.mark .yes{left:24px;opacity:var(--yes,0)}.mark .nope{right:24px;opacity:var(--no,0)}
 /* домашка */
 .hw{display:block;text-decoration:none}

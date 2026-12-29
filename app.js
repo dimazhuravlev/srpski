@@ -68,6 +68,7 @@
       : `<h1>На сегодня всё</h1><p class="mute">Выучено: ${wordsN(known(WORDS))}</p>${left ? '<button class="main" data-deck="more">Ещё 10 слов</button>' : ''}`)
       + `<h2>Темы</h2>${DECK.map((t, i) => { const w = WORDS.filter(x => x.theme === i), n = known(w); return `<button class="skill" data-deck="${i}"><span>${esc(t.title)}</span><span class="bar"><i style="width:${100 * n / w.length}%"></i></span><small class="mute">${n} из ${w.length}</small></button>`; }).join('')}`;
   }
+  const bare = s => s.replace(/([^.])\.\s*$/, '$1'); // пример на карточке без точки в конце, «?», «!» и «...» остаются
   const known = list => list.filter(x => ws[x.id]?.s >= 3).length; // держится хотя бы три дня
   function deck(how) {
     const q = E.deal(WORDS, ws, now(), how === 'day' ? {} : how === 'more' ? { more: 10 } : { theme: +how }); if (!q.length) return words();
@@ -79,14 +80,14 @@
     S.seen = false; S.back = !x.again && !!o && o.s >= 5 && o.n % 2 === 1; // окрепшее слово через раз спрашиваем с русского
     main.innerHTML = `<div class="top"><button data-exit>Закрыть</button><div class="bar"><i style="width:${100 * S.done / S.total}%"></i></div><small class="mute">${Math.min(S.done + 1, S.total)} / ${S.total}</small></div>
       <div class="stage"><div class="fc" id="fc"><div class="flip" role="button" tabindex="0" aria-label="Перевернуть карточку"><div>${first && !x.again ? '<span class="tag">новое</span>' : ''}<p class="big">${S.back ? esc(x.ru) : sr(x.sr, k)}</p></div>
-        <div class="tr"><p class="big">${sr(x.sr, k)}</p><p>${esc(x.ru)}</p><p class="eg">${sr(x.ex.sr, k)}<br><span class="mute">${esc(x.ex.ru)}</span></p></div></div>
+        <div class="tr"><p class="big">${sr(x.sr, k)}</p><p>${esc(x.ru)}</p><p class="eg">${sr(bare(x.ex.sr), k)}<br><span class="mute">${esc(bare(x.ex.ru))}</span></p></div></div>
         <button class="play mini" data-side aria-label="Послушать" ${S.back ? 'hidden' : ''}>▶</button><span class="mark" aria-hidden="true">${YES}${NO}</span></div></div>
       <div id="foot"><button class="main" data-turn>Перевернуть</button></div>`;
-    S.first = first; if (!S.back) play(say(x));
+    S.first = first; play(); // звук только по кнопке, здесь лишь обрываем запись прошлой карточки
   }
   function turnWord() {
-    const x = S.q[S.i], f = $('#fc .flip'), on = f.classList.toggle('on'); $('#fc [data-side]').hidden = !on && S.back;
-    if (on) play(S.back ? say(x) : say(x.ex)); if (S.seen) return; S.seen = true;
+    const on = $('#fc .flip').classList.toggle('on'); $('#fc [data-side]').hidden = !on && S.back;
+    if (S.seen) return; S.seen = true;
     $('#foot').innerHTML = `<div class="duo trio"><button class="sec" data-know="0">${S.first ? 'Не знаю' : 'Не помню'}</button><button class="sec" data-know="1">${S.first ? 'Знаю' : 'Помню'}</button></div>`;
   }
   function knew(ok) { // повтор внутри занятия на расписание не влияет: слово и так придёт завтра
