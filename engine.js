@@ -54,8 +54,14 @@
     const due = cards.filter(c => st[c.id] && st[c.id].due <= now)
       .sort((a, b) => recall(st[a.id].s, (now - st[a.id].last) / DAY) - recall(st[b.id].s, (now - st[b.id].last) / DAY)).slice(0, size);
     const doneNew = Object.values(st).filter(x => x.first >= dayStart(now)).length;
-    const nw = cards.filter(c => !st[c.id]).slice(0, Math.max(0, Math.min(fresh - doneNew, size - due.length)));
+    const nw = variety(cards.filter(c => !st[c.id]).slice(0, 48)).slice(0, Math.max(0, Math.min(fresh - doneNew, size - due.length)));
     return interleave([...due, ...nw]);
+  }
+  // Новые карточки: по одной каждого типа по кругу, чтобы за день встретились разные задания.
+  function variety(list) {
+    const by = {}; list.forEach(c => (by[c.type] ||= []).push(c)); const out = [], q = Object.values(by);
+    while (out.length < list.length) q.forEach(a => a.length && out.push(a.shift()));
+    return out;
   }
   function interleave(list) {
     const left = [...list], out = [];
@@ -67,8 +73,10 @@
     }
     return out;
   }
-  function warmup(cards, st, now, size = 8) { // перед уроком: самые шаткие из уже виденных
-    return interleave(cards.filter(c => st[c.id]).sort((a, b) => (st[b.id].bad - st[a.id].bad) || (st[a.id].s - st[b.id].s)).slice(0, size));
+  // Перед уроком: из 30 самых шатких каждый раз другие 8, сначала те, что сегодня ещё не попадались.
+  function warmup(cards, st, now, size = 8, rnd = Math.random) {
+    const weak = cards.filter(c => st[c.id]).sort((a, b) => (st[b.id].bad - st[a.id].bad) || (st[a.id].s - st[b.id].s)).slice(0, 30);
+    return interleave(weak.map(c => [st[c.id].last >= dayStart(now) ? 1 : 0, rnd(), c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, size).map(x => x[2]));
   }
   // Помощь в карточках «скажите вслух»: длинную фразу собрать из слов, короткую выбрать из трёх.
   const words = s => s.replace(/[.,!?:;«»„“"—]/g, ' ').split(/\s+/).filter(Boolean);
@@ -122,7 +130,65 @@
     if (t[i] === ' ') i++; if (i < t.length) i++; if (t[i] === ' ') i++;
     return t.slice(0, i);
   }
+  // Что должно стоять в каждом поле ввода: список верных вариантов, первый основной.
+  const targets = c => c.type === 'gap' || c.type === 'form' ? c.gaps.map(g => g.split('|')) : c.type === 'forms' ? c.rows.filter((_, i) => !(c.open || []).includes(i)).map(r => r[1].split('|')) : [[c.sr, ...(c.also || [])]];
+  const digits = s => String(s).replace(/\D/g, '').replace(/^0+(?=\d)/, ''); // 08:30 и 8.30 одно и то же
+  const reordered = (c, got) => { const b = s => low(s).split(' ').sort().join(' '); return [c.sr, ...(c.also || [])].some(x => b(x) === b(got)); };
   const fill = (text, gaps) => { let i = 0; return text.replace(/___/g, () => gaps[i++]); };
+
+  // Набор от Claude -> карточки: всё, что не по форме, отбрасывается.
+  const SRP = /^[абвгдђежзијклљмнњопрстћуфхцчџш\d\s.,!?:;…«»„“”()—–-]+$/i;
+  function fresh(items, stamp, avoid = []) {
+    const seen = new Set(avoid.map(norm)), out = [], t = x => typeof x === 'string' ? x.trim() : '';
+    const srp = (s, max = 90) => s.length > 1 && s.length <= max && SRP.test(s) && /[а-џ]/i.test(s), rus = s => s.length > 1 && s.length < 320 && !/[<>"]/.test(s);
+    const one = s => srp(s, 40) || /^[аиоуксј]$/i.test(s), uniq = a => new Set(a.map(norm)).size === a.length;
+    const three = (o, a, ok) => o.length === 3 && uniq(o) && o.includes(a) && o.every(ok);
+    for (const x of Array.isArray(items) ? items : []) {
+      if (!x || typeof x !== 'object') continue;
+      const type = x.type, c = { type, tag: 'Новые задания', gen: true, ru: t(x.ru), sr: t(x.sr) }, list = (k, o = x) => (Array.isArray(o[k]) ? o[k] : []).map(t).filter(Boolean);
+      if (rus(t(x.note))) c.note = t(x.note);
+      if (rus(t(x.title))) c.title = t(x.title);
+      let key = '';
+      if (type === 'pairs') {
+        c.left = list('left'); c.right = list('right'); c.rightRu = x.rightRu === true;
+        if (!c.title || c.left.length < 4 || c.left.length > 6 || c.right.length !== c.left.length || !uniq(c.left) || !uniq(c.right) || !c.left.every(one) || !c.right.every(c.rightRu ? rus : one)) continue;
+        delete c.sr; delete c.ru; key = 'пары ' + c.left.join(' ');
+      } else if (type === 'sort') {
+        c.cols = list('cols'); c.colsRu = x.colsRu === true; const w = list('left'), into = list('right'), tr = list('lines_ru');
+        if (!c.title || c.cols.length < 2 || c.cols.length > 3 || !uniq(c.cols) || !c.cols.every(c.colsRu ? rus : one) || w.length < 5 || w.length > 9 || into.length !== w.length || !uniq(w) || !w.every(one) || !into.every(y => c.cols.includes(y)) || !c.cols.every(y => into.includes(y))) continue;
+        c.items = w.map((y, i) => [y, into[i], tr.length === w.length && rus(tr[i]) ? tr[i] : '']); delete c.sr; delete c.ru; key = 'группы ' + w.join(' ');
+      } else if (type === 'chat') {
+        c.steps = (Array.isArray(x.steps) ? x.steps : []).map(y => y && typeof y === 'object' ? { sr: t(y.say), ru: t(y.say_ru), reply: { sr: t(y.reply), ru: t(y.reply_ru) }, wrong: list('wrong', y) } : {});
+        if (!c.title || c.steps.length < 2 || c.steps.length > 4 || !c.steps.every(y => srp(y.sr || '') && rus(y.ru) && srp(y.reply.sr) && rus(y.reply.ru) && y.wrong.length === 2 && uniq([y.reply.sr, ...y.wrong]) && y.wrong.every(o => srp(o)))) continue;
+        delete c.sr; delete c.ru; key = c.steps.map(y => y.sr).join(' ');
+      } else {
+        if (type === 'order') {
+          const a = list('lines'), b = list('lines_ru'); if (!c.title || a.length < 3 || a.length > 6 || b.length !== a.length || !uniq(a) || !a.every(y => srp(y)) || !b.every(rus)) continue;
+          c.sr = a.join('\n'); c.ru = b.join('\n');
+        }
+        if (!rus(c.ru)) continue;
+        if (type === 'gap' || type === 'choice' || type === 'form') {
+          c.text = t(x.text).replace(/_{2,}/g, '___'); const n = c.text.split('___').length - 1; c.gaps = list('gaps');
+          if (type === 'choice') { c.options = list('options'); c.answer = t(x.answer); if (n !== 1 || !three(c.options, c.answer, o => srp(o, 30))) continue; c.gaps = [c.answer]; }
+          if (!n || n > 4 || c.gaps.length !== n || !c.gaps.every(g => g.split('|').every(y => srp(y, 24) || /^[аиоуксј]$/i.test(y)))) continue;
+          if (type === 'form') { c.base = list('base'); if (c.base.length !== n || !c.base.every(y => srp(y, 24))) continue; }
+          c.sr = fill(c.text, c.gaps.map(g => g.split('|')[0])); if (type === 'choice') delete c.gaps;
+        }
+        if (!srp(c.sr, ['gap', 'form', 'story', 'order'].includes(type) ? 320 : 90)) continue;
+        if (type === 'listen') { c.options = list('options'); c.answer = t(x.answer); if (c.options.length !== 3 || new Set(c.options).size !== 3 || !c.options.includes(c.answer) || !c.options.every(rus)) continue; }
+        else if (type === 'talk') { c.q = t(x.q); c.tr = t(x.tr); if (!srp(c.q) || !rus(c.tr)) continue; }
+        else if (type === 'build') { const has = new Set(words(c.sr).map(norm)); if (has.size < 3) continue; c.extra = list('extra').filter(w => srp(w, 24) && words(w).length === 1 && !has.has(norm(w))).slice(0, 2); }
+        else if (type === 'turn') { c.text = t(x.text); c.to = t(x.to); c.tr = t(x.tr); if (!srp(c.text) || !rus(c.to) || c.to.length > 60 || !rus(c.tr) || norm(c.text) === norm(c.sr)) continue; }
+        else if (type === 'num') { c.num = t(x.num); if (!/^\d{1,7}$/.test(c.num) || /\d/.test(c.sr)) continue; }
+        else if (type === 'story') { c.qs = (Array.isArray(x.qs) ? x.qs : []).map(y => ({ q: t(y && y.q), options: list('options', y || {}), answer: t(y && y.answer) })); if (!c.title || c.qs.length < 2 || c.qs.length > 3 || !c.qs.every(y => rus(y.q) && y.options.length === 3 && new Set(y.options).size === 3 && y.options.includes(y.answer) && y.options.every(rus))) continue; }
+        else if (!['gap', 'choice', 'dict', 'form', 'order'].includes(type)) continue;
+        key = c.q || c.sr;
+      }
+      key = norm(key); if (seen.has(key)) continue; seen.add(key);
+      c.id = `gen/${stamp}-${out.length}`; out.push(c);
+    }
+    return out;
+  }
 
   // Перенос прогресса: по каждой карточке остаётся запись, где повторений больше (при равенстве более свежая).
   function merge(a, b) {
@@ -131,6 +197,6 @@
     return out;
   }
 
-  const api = { typed, hint, fill, isCyr, merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
+  const api = { reordered, fresh, variety, targets, digits, typed, hint, fill, isCyr, merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
   if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);
