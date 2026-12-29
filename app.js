@@ -25,7 +25,6 @@
     try { const u = p.startsWith('blob:') ? p : await url(p); if (t !== turn) return; au.src = u; await au.play(); } catch {}
   }
   const src = c => c.audio && c.audio;
-  const who = c => c.voice === 'teacher' ? 'Голос преподавателя, запись урока' : 'Синтез, хорватский голос: интонация приблизительная';
   let rec = null, mine = null, asking = false;
   const stopRec = () => { if (rec && rec.state !== 'inactive') rec.stop(); };
   function meter(btn, stream) { // бегущая полоска: высота = громкость, цвет = тембр (синий глуше, розовый звонче)
@@ -91,8 +90,7 @@
       : `<h1>На сегодня всё</h1><p class="mute">Следующее повторение ${new Date(next || now()).toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' })}.</p>`;
     const hw = hwNext(); main.innerHTML += (hw ? `<div style="margin-top:16px">${hwLink(hw)}</div>` : '') + (warm.length >= 4 ? `<p style="margin-top:12px"><button class="sec" data-go="warm">Разминка перед уроком, 3 мин</button></p>` : '')
       + `<h2>Что уже держится</h2><div>${Object.entries(tags).map(([t, x]) => `<div class="skill"><span>${esc(t)}</span><div class="bar"><i style="width:${100 * x.ok / x.n}%"></i></div><small class="mute">${x.ok} из ${x.n}</small></div>`).join('')}</div>
-      <p class="mute"><small>Считаются карточки, которые вы вспомните и через неделю.</small></p>
-      <h2>Последний урок</h2><p><a href="#lesson/${last.id}" style="color:inherit;font-weight:600">${esc(last.title)}</a></p><p class="mute">${esc(last.summary)}</p>${legend()}`;
+      <h2>Последний урок</h2><p><a href="#lesson/${last.id}" style="color:inherit">${esc(last.title)}</a></p><p class="mute">${esc(last.summary)}</p>`;
   }
   const legend = () => `<div class="legend"><span><b class="soft">ћ ђ љ њ</b> мягкие</span><span><b class="hard">ч џ</b> твёрдые</span><span class="sr"><b class="st">а</b> ударение</span></div>`;
 
@@ -106,9 +104,9 @@
     if (mine) { URL.revokeObjectURL(mine); mine = null; }
     const cyr = s => `<span class="sr" lang="sr-Cyrl">${E.render(s, script === 'lat' ? 'lat' : 'cyr')}</span>`;
     main.innerHTML = `<h1>Домашка</h1><p>${esc(h.task)}</p><p class="mute">Срок: ${hwWhen(h)}</p>
-      <h2>Слова</h2><p class="mute">Нажмите на слово, чтобы услышать его и увидеть перевод.</p>
+      <h2>Слова</h2>
       ${(h.groups || []).map((g, i) => `<div class="panel"><h3>${esc(g.title)}</h3><div class="words">${g.items.map((x, j) => `<button class="word" data-word="${i}.${j}" data-id="${l.id}">${cyr(x.sr)}</button>`).join('')}</div><p class="mute" id="w${i}" aria-live="polite">&nbsp;</p></div>`).join('')}
-      <p class="mute"><small>Большинство слов читает хорватский синтез: ћ и ч, ђ и џ у него почти одинаковы. Ориентируйтесь на цвет: зелёные мягкие, оранжевые твёрдые.</small></p>
+      ${legend()}
       ${h.text ? `<h2>Текст</h2><div class="panel">${h.text.map(x => `<div class="pair" style="margin-bottom:14px"><div class="read">${cyr(x.sr)}<br><small class="mute">${esc(x.ru)}</small></div>${playBtn(l, x)}</div>`).join('')}</div>` : ''}
       <h2>Репетиция</h2><p class="mute">Прочитайте всё подряд, послушайте себя, потом запишите голосовое в чат.</p>
       <div class="row" style="margin-bottom:20px"><button class="play" data-rec>Записать себя</button><button class="play" id="mine" data-mine hidden>▶ Моя запись</button></div>
@@ -133,7 +131,7 @@
       ${l.slides ? `<h2>Презентация</h2><p><a href="${esc(l.slides)}" target="_blank" rel="noopener" style="color:inherit">Открыть в Google Slides</a></p>` : ''}${l.video ? `<h2>Запись</h2><video id="v" controls preload="none" playsinline src="../${encodeURIComponent(l.video)}"></video><div>${l.chapters.map(c => `<button class="chap" data-seek="${c.t}"><span>${mmss(c.t)}</span>${esc(c.title)}</button>`).join('')}</div>` : ''}${legend()}`;
   }
   function mistakes() {
-    main.innerHTML = `<h1>Мои ошибки</h1><p class="mute">Ошибка уходит вниз, когда её карточки держатся неделю.</p>` + (() => {
+    main.innerHTML = `<h1>Мои ошибки</h1>` + (() => {
       const all = L.flatMap(l => l.mistakes.map(m => ({ l, m, ok: (() => { const c = CARDS.filter(c => c.lesson === l && c.mistake === m.id); return c.length && c.every(c => st[c.id] && st[c.id].s >= 7); })() })));
       const part = (t, a) => a.length ? `<h2>${t}</h2><ul class="list">${a.map(x => mistakeLi(x.l, x.m)).join('')}</ul>` : '';
       return part('В работе', all.filter(x => !x.ok)) + part('Уже держатся', all.filter(x => x.ok));
@@ -143,7 +141,7 @@
   /* занятие */
   function start(list) { if (!list.length) return; document.body.classList.add('session'); S = { q: list, i: 0, total: list.length, miss: [], done: 0 }; card(); }
   const TASK = { say: 'Скажите вслух по-сербски', read: 'Прочитайте вслух, потом сравните', ear: 'Что вы слышите?', listen: 'Что вам сказали?', choice: 'Что подходит?', build: 'Соберите фразу', fix: 'Как сказать правильно?', talk: 'Ответьте вслух полным предложением' };
-  const big = (html, raw) => `<p class="big ${E.plain(raw).length > 24 ? 'long' : ''}">${html}</p>`;
+  const big = (html, raw) => `<p class="big">${html}</p>`;
   const tiles = (w, k) => { S.words = shuffle(w); S.line = []; return `<div class="chips line" id="line"></div><div class="chips" id="bank">${S.words.map((w, i) => `<button class="chip" data-chip="${i}">${sr(w, k)}</button>`).join('')}</div>`; };
   const FORGOT_MSG = 'Карточка вернётся чуть позже', FORGOT = '<button class="sec" data-forgot>Не помню</button>', RECALL = ['say', 'talk', 'fix'];
   function help() { // не помню или не могу говорить: то же задание, но касаниями
@@ -186,10 +184,10 @@
     const manual = ok === null;
     $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : verdict ? 'mute' : 'no'}">${verdict || (ok ? 'Верно' : 'Неверно')}</p>`}${full}
       ${['read'].includes(c.type) || (c.type === 'ear' && c.ru) ? `<p>${esc(c.ru)}</p>` : c.type === 'listen' ? `<p>${esc(c.answer)}</p>` : ''}${c.note ? `<p class="mute">${txt(c.note)}</p>` : ''}
-      <div class="row">${c.audio ? `<button class="play" data-src="${src(c)}">▶ Образец</button>` : ''}<button class="play" id="mine" data-mine ${mine ? '' : 'hidden'}>▶ Моя запись</button></div>${c.audio ? `<p class="tts" style="margin-top:8px">${who(c)}</p><p id="tip" ${mine ? '' : 'hidden'}>Послушайте образец, потом свою запись. Звуки и ударение совпали?</p>` : ''}</div>`;
-    const g = manual ? [[1, 'Нет', 'не вспомнил'], [2, 'С трудом', 'или с ошибкой'], [3, 'Да', 'уверенно']] : null;
+      <div class="row">${c.audio ? `<button class="play" data-src="${src(c)}">▶ Образец</button>` : ''}<button class="play" id="mine" data-mine ${mine ? '' : 'hidden'}>▶ Моя запись</button></div>${c.audio ? `<p id="tip" style="margin-top:12px" ${mine ? '' : 'hidden'}>Послушайте образец, потом свою запись. Звуки и ударение совпали?</p>` : ''}</div>`;
+    const g = manual ? [[1, 'Нет'], [2, 'С трудом'], [3, 'Да']] : null;
     const recBtn = manual || RECALL.includes(c.type) ? '<div class="row" style="margin-bottom:12px"><button class="play" data-rec>Записать себя</button></div>' : '';
-    $('#foot').innerHTML = manual ? recBtn + `<div class="grades">${g.map(([n, a, b]) => `<button data-grade="${n}">${a}<small>${b}</small></button>`).join('')}</div>` : recBtn + `<button class="main" data-grade="${ok ? (S.help ? 2 : 3) : 1}">Дальше</button>`;
+    $('#foot').innerHTML = manual ? recBtn + `<p class="mute" style="margin-bottom:8px">${c.type === 'read' ? 'Прочитали верно?' : 'Вспомнили?'}</p><div class="grades">${g.map(([n, a]) => `<button data-grade="${n}">${a}</button>`).join('')}</div>` : recBtn + `<button class="main" data-grade="${ok ? (S.help ? 2 : 3) : 1}">Дальше</button>`;
     if (c.audio && c.type !== 'ear' && c.type !== 'listen') play(src(c));
     (manual ? $('#foot .grades button:last-child') : $('#foot .main')).focus({ preventScroll: true });
     $('#foot').scrollIntoView({ block: 'end' });
@@ -214,7 +212,7 @@
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if ('script' in d) { script = { mix: 'cyr', cyr: 'lat', lat: 'mix' }[script] || 'mix'; save('sr.script', script); const y = scrollY; route(); scrollTo(0, y); }
     else if (d.go) start(d.go === 'warm' ? E.warmup(CARDS, st, now()) : d.go === 'lesson' ? E.interleave(CARDS.filter(c => c.lesson.id === d.id)) : E.plan(CARDS, st, now()));
-    else if (d.word) { const [i, j] = d.word.split('.'), x = L.find(l => l.id === d.id).homework.groups[i].items[j]; $('#w' + i).textContent = `${x.ru}. ${x.voice === 'teacher' ? 'Голос преподавателя' : 'Синтез'}`; play(x.audio); }
+    else if (d.word) { const [i, j] = d.word.split('.'), x = L.find(l => l.id === d.id).homework.groups[i].items[j]; $('#w' + i).textContent = x.ru; play(x.audio); }
     else if (d.hw) { const o = load('sr.hw', {}); o[d.hw] ? delete o[d.hw] : o[d.hw] = now(); save('sr.hw', o); route(); }
     else if (d.src) play(d.src);
     else if ('mine' in d) { if (mine) play(mine); }
