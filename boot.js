@@ -19,7 +19,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     await script('app.js');
     // озвучка трёх последних уроков заранее, чтобы работало без сети
-    const all = [...new Set(JSON.stringify(window.LESSONS.slice(-3)).match(/a\/[0-9a-f]{20}\.bin/g) || [])];
+    const all = [...new Set(JSON.stringify(window.LESSONS.filter(l => l.cards).slice(-3)).match(/a\/[0-9a-f]{20}\.bin/g) || [])];
     for (const u of all) await fetch(u).catch(() => {});
   }
   // старые ссылки с кодом продолжают работать

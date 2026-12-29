@@ -197,6 +197,18 @@
     return out;
   }
 
-  const api = { reordered, fresh, variety, targets, digits, typed, hint, fill, isCyr, merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
+  // Карточки слов на сегодня: что пора повторить (слабое вперёд) и новые из нескольких тем дня, знакомые с урока вперемешку со смежными.
+  // more: сколько новых добавить сверх дневной нормы; в одной теме, когда всё пройдено, повторяются самые шаткие.
+  function deal(list, st, now, { fresh = 10, size = 20, more = 0, theme = null } = {}) {
+    const day = dayStart(now), h = s => [...s + day].reduce((x, c) => Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261), pool = theme === null ? list : list.filter(x => x.theme === theme);
+    const due = pool.filter(x => st[x.id] && st[x.id].due <= now).sort((a, b) => recall(st[a.id].s, (now - st[a.id].last) / DAY) - recall(st[b.id].s, (now - st[b.id].last) / DAY)).slice(0, size);
+    const want = more || (theme !== null ? fresh : Math.max(0, fresh - list.filter(x => st[x.id] && st[x.id].first >= day).length)), by = {};
+    pool.filter(x => !st[x.id]).sort((a, b) => h(a.id) - h(b.id)).forEach(x => ((by[x.theme] ||= [[], []])[x.plus ? 1 : 0]).push(x));
+    const nw = []; for (const t of Object.keys(by).sort((a, b) => h(a) - h(b))) for (let i = 0; i < (theme === null ? 4 : want) && nw.length < want; i++) { const [a, b] = by[t], x = (i % 3 === 2 ? b.shift() || a.shift() : a.shift() || b.shift()); if (x) nw.push(x); }
+    if (!due.length && !nw.length && theme !== null) return pool.slice().sort((a, b) => st[a.id].s - st[b.id].s).slice(0, fresh);
+    const out = [...(more ? [] : due)]; nw.forEach((x, i) => out.splice(Math.min(out.length, i * 2 + 1), 0, x)); return out;
+  }
+
+  const api = { deal, reordered, fresh, variety, targets, digits, typed, hint, fill, isCyr, merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
   if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);

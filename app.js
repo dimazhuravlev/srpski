@@ -1,10 +1,11 @@
 (() => {
-  const L = (window.LESSONS || []).slice().sort((a, b) => a.id < b.id ? 1 : -1); // свежие сверху
+  const L = (window.LESSONS || []).filter(l => l.cards).sort((a, b) => a.id < b.id ? 1 : -1); // свежие сверху
   const CARDS = L.flatMap(l => l.cards.map(c => ({ sr: '', ...c, id: l.id + '/' + c.id, lesson: l })));
+  const DECK = (window.LESSONS || []).find(l => l.id === 'deck')?.themes || [], WORDS = DECK.flatMap((t, i) => t.items.map(x => ({ ...x, id: x.sr, theme: i })));
   const $ = s => document.querySelector(s), main = $('#main');
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  let st = load('sr.state', {}), S = null;
+  let st = load('sr.state', {}), ws = load('sr.words', {}), S = null;
   const now = () => Date.now();
   const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
   // азбуки вперемешку, примерно поровну; у карточки письмо меняется при каждом повторении
@@ -59,6 +60,63 @@
       + `<h2>Что уже держится</h2><div>${Object.entries(tags).map(([t, x]) => `<div class="skill"><span>${esc(t)}</span><div class="bar"><i style="width:${100 * x.ok / x.n}%"></i></div><small class="mute">${x.ok} из ${x.n}</small></div>`).join('')}</div>`;
   }
 
+  /* слова: карточки отдельно от заданий, со своим расписанием */
+  const say = x => x.audio ? x.audio : '', wordsN = n => pl(n, 'слово', 'слова', 'слов');
+  function words() {
+    const p = E.deal(WORDS, ws, now()), nw = p.filter(x => !ws[x.id]).length, due = p.length - nw, left = WORDS.some(x => !ws[x.id]);
+    main.innerHTML = (p.length ? `<h1>${wordsN(p.length)} на сегодня</h1>${due && nw ? `<p class="mute">${due} повторить и ${nw} ${nw % 10 === 1 && nw % 100 !== 11 ? 'новое' : 'новых'}</p>` : ''}<button class="main" data-deck="day">Учить</button>`
+      : `<h1>На сегодня всё</h1><p class="mute">Выучено: ${wordsN(known(WORDS))}</p>${left ? '<button class="main" data-deck="more">Ещё 10 слов</button>' : ''}`)
+      + `<h2>Темы</h2>${DECK.map((t, i) => { const w = WORDS.filter(x => x.theme === i), n = known(w); return `<button class="skill" data-deck="${i}"><span>${esc(t.title)}</span><span class="bar"><i style="width:${100 * n / w.length}%"></i></span><small class="mute">${n} из ${w.length}</small></button>`; }).join('')}`;
+  }
+  const known = list => list.filter(x => ws[x.id]?.s >= 3).length; // держится хотя бы три дня
+  function deck(how) {
+    const q = E.deal(WORDS, ws, now(), how === 'day' ? {} : how === 'more' ? { more: 10 } : { theme: +how }); if (!q.length) return words();
+    document.body.classList.add('session'); S = { deck: true, q, i: 0, total: q.length, done: 0, miss: [] }; word();
+    if (window.AUDIO) (async s => { for (const x of q) for (const y of [x, x.ex]) { if (S !== s) return; try { await url(say(y)); } catch {} } })(S);
+  }
+  function word() {
+    const x = S.q[S.i]; if (!x) return wordsDone(); const o = ws[x.id], k = x.id + (o?.n || 0), first = !o;
+    S.seen = false; S.back = !x.again && !!o && o.s >= 5 && o.n % 2 === 1; // окрепшее слово через раз спрашиваем с русского
+    main.innerHTML = `<div class="top"><button data-exit>Закрыть</button><div class="bar"><i style="width:${100 * S.done / S.total}%"></i></div><small class="mute">${Math.min(S.done + 1, S.total)} / ${S.total}</small></div>
+      <div class="stage"><div class="fc" id="fc"><div class="flip" role="button" tabindex="0" aria-label="Перевернуть карточку"><div>${first && !x.again ? '<span class="tag">новое</span>' : ''}<p class="big">${S.back ? esc(x.ru) : sr(x.sr, k)}</p></div>
+        <div class="tr"><p class="big">${sr(x.sr, k)}</p><p>${esc(x.ru)}</p><p class="eg">${sr(x.ex.sr, k)}<br><span class="mute">${esc(x.ex.ru)}</span></p></div></div>
+        <button class="play mini" data-side aria-label="Послушать" ${S.back ? 'hidden' : ''}>▶</button><span class="mark" aria-hidden="true">${YES}${NO}</span></div></div>
+      <div id="foot"><button class="main" data-turn>Перевернуть</button></div>`;
+    S.first = first; if (!S.back) play(say(x));
+  }
+  function turnWord() {
+    const x = S.q[S.i], f = $('#fc .flip'), on = f.classList.toggle('on'); $('#fc [data-side]').hidden = !on && S.back;
+    if (on) play(S.back ? say(x) : say(x.ex)); if (S.seen) return; S.seen = true;
+    $('#foot').innerHTML = `<div class="duo trio"><button class="sec" data-know="0">${S.first ? 'Не знаю' : 'Не помню'}</button><button class="sec" data-know="1">${S.first ? 'Знаю' : 'Помню'}</button></div>`;
+  }
+  function knew(ok) { // повтор внутри занятия на расписание не влияет: слово и так придёт завтра
+    const x = S.q[S.i], prev = ws[x.id]; if (S.gone) return; buzz(ok ? GOOD : WRONG);
+    if (!x.again) { ws[x.id] = { ...E.review(prev, ok ? (prev ? 3 : 4) : 1, now()), first: prev?.first || now() }; save('sr.words', ws); }
+    if (!ok && !S.miss.includes(x.id)) S.miss.push(x.id);
+    if (!ok && (x.again || 0) < 2) S.q.splice(Math.min(S.q.length, S.i + 5), 0, { ...x, again: (x.again || 0) + 1 }); else S.done++;
+    const s = S, c = $('#fc'); S.gone = true; c.style.transition = ''; c.classList.add('go'); c.style.transform = `translateX(${ok ? 120 : -120}%) rotate(${ok ? 12 : -12}deg)`;
+    setTimeout(() => { if (S !== s) return; S.gone = false; S.i++; word(); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 190);
+  }
+  function wordsDone() {
+    const m = S.miss.map(id => WORDS.find(x => x.id === id)), left = WORDS.some(x => !ws[x.id]); S = null; document.body.classList.remove('session');
+    main.innerHTML = `<h1>Готово</h1><p class="mute">Выучено: ${wordsN(known(WORDS))}</p>${m.length ? `<h2>Вернутся завтра</h2><ul class="list">${m.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru)}</span></span><button class="play mini" data-src="${say(x)}" aria-label="Послушать">▶</button></li>`).join('')}</ul>` : ''}
+      <p style="margin-top:24px">${left ? '<button class="main" data-deck="more">Ещё 10 слов</button>' : ''}<button class="sec wide" data-deck="list">Все темы</button></p>`;
+  }
+  // смахнуть: вправо помню, влево не помню
+  let drag = null;
+  document.addEventListener('pointerdown', e => { const c = e.target.closest('#fc'); if (c && !e.button && !S?.gone && !e.target.closest('button')) drag = { c, id: e.pointerId, x: e.clientX, y: e.clientY, on: false, t: e.timeStamp }; });
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x;
+    if (!drag.on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return; drag.on = true; letGo(); drag.c.style.transition = 'none'; }
+    drag.c.style.transform = `translateX(${dx}px) rotate(${dx / 26}deg)`; drag.c.style.setProperty('--yes', Math.min(1, Math.max(0, dx / 90))); drag.c.style.setProperty('--no', Math.min(1, Math.max(0, -dx / 90)));
+  });
+  const drop = e => { const d = drag; if (!d || e.pointerId !== d.id) return; drag = null; if (!d.on) return; const dx = e.clientX - d.x;
+    swiped = true; setTimeout(() => swiped = false, 60);
+    if (e.type === 'pointerup' && S?.deck && d.c.isConnected && (Math.abs(dx) > 90 || Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - d.t) > .5)) return knew(dx > 0);
+    d.c.style.transition = ''; d.c.style.transform = ''; d.c.style.setProperty('--yes', 0); d.c.style.setProperty('--no', 0); };
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, drop)); let swiped = false;
+  document.addEventListener('click', e => { if (swiped) { swiped = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
   /* домашка */
   const hwDone = id => load('sr.hw', {})[id];
   const hwWhen = h => new Date(h.due).toLocaleString('ru', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -81,8 +139,8 @@
   const moved = t => { const p = $('#moved'); if (p) p.textContent = t; };
   const count = o => CARDS.filter(c => o[c.id]).length;
   async function copyProgress() {
-    const n = count(st); if (!n) return moved('Копировать пока нечего');
-    const t = JSON.stringify({ srpski: 1, state: st, hw: load('sr.hw', {}), gen: load('sr.gen', []), used: load('sr.used', []) });
+    const n = count(st) + Object.keys(ws).length; if (!n) return moved('Копировать пока нечего');
+    const t = JSON.stringify({ srpski: 1, state: st, words: ws, hw: load('sr.hw', {}), gen: load('sr.gen', []), used: load('sr.used', []) });
     try { await navigator.clipboard.writeText(t); moved(`Скопировано: ${pl(n, 'карточка', 'карточки', 'карточек')}`); }
     catch { prompt('Скопируйте этот текст', t); }
   }
@@ -91,10 +149,10 @@
     if (!t) return;
     let o; try { o = JSON.parse(t); } catch {}
     if (!o || o.srpski !== 1 || !o.state || typeof o.state !== 'object') return moved('Это не прогресс. Сначала нажмите «Скопировать» в старом приложении');
-    st = E.merge(st, o.state); save('sr.state', st); save('sr.hw', { ...o.hw, ...load('sr.hw', {}) });
+    st = E.merge(st, o.state); save('sr.state', st); ws = E.merge(ws, o.words); save('sr.words', ws); save('sr.hw', { ...o.hw, ...load('sr.hw', {}) });
     if (Array.isArray(o.gen)) keepGen(o.gen.filter(c => c && /^gen\//.test(c.id)).map(c => ({ ...E.fresh([c], 'x')[0], id: c.id })).filter(c => c.type));
     if (Array.isArray(o.used)) save('sr.used', [...o.used, ...load('sr.used', [])].filter(x => typeof x === 'string').slice(-150));
-    moved(`Готово, в прогрессе ${pl(count(st), 'карточка', 'карточки', 'карточек')}`);
+    moved(`Готово, в прогрессе ${pl(count(st) + Object.keys(ws).length, 'карточка', 'карточки', 'карточек')}`);
   }
   const playBtn = (l, x) => x.audio ? `<button class="play mini" data-src="${x.audio}" aria-label="Послушать">▶</button>` : '';
   /* правила картинкой: в тексте {сербский}, внутри него *главное*, {=…} всегда кириллица, {~…} всегда латиница */
@@ -439,9 +497,9 @@ note: одно короткое пояснение по-русски к ново
 
   const turnOver = f => { const on = f.classList.toggle('on'); f.setAttribute('aria-label', on ? 'Показать оригинал' : 'Показать перевод'); };
   document.addEventListener('click', e => {
-    const f = !e.target.closest('.in') && e.target.closest('.flip'); if (f) { buzz(TAP); return turnOver(f); }
+    const f = !e.target.closest('.in') && e.target.closest('.flip'); if (f) { buzz(TAP); return S?.deck ? S.gone || turnWord() : turnOver(f); }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (!['opt', 'check', 'pair', 'col', 'say'].some(x => x in b.dataset) || (S && 'check' in b.dataset && S.q[S.i].type === 'talk')) buzz(TAP); // на ответ отклик свой, см. answer
+    if (!['opt', 'check', 'pair', 'col', 'say'].some(x => x in b.dataset) && !('know' in b.dataset) || (S && 'check' in b.dataset && S.q[S.i].type === 'talk')) buzz(TAP); // на ответ отклик свой, см. answer
     if ('copy' in b.dataset) return copyProgress(); if ('paste' in b.dataset) return pasteProgress(); // буфер доступен только сразу после касания
     if (SWITCH && e.isTrusted) setTimeout(() => b.isConnected && press(b)); else press(b); // щелчок пропадёт, если перерисовать экран сразу
   });
@@ -452,7 +510,8 @@ note: одно короткое пояснение по-русски к ново
   }
   function press(b) {
     const d = b.dataset;
-    if (d.go === 'fresh') fresh(); else if (d.go === 'spare') spare();
+    if (d.deck) d.deck === 'list' ? words() : deck(d.deck); else if (d.know) knew(d.know === '1'); else if ('turn' in d) turnWord(); else if ('side' in d) play(say($('#fc .flip').classList.contains('on') && !S.back ? S.q[S.i].ex : S.q[S.i]));
+    else if (d.go === 'fresh') fresh(); else if (d.go === 'spare') spare();
     else if (d.go) start(d.go === 'warm' ? E.warmup(CARDS, st, now()) : d.go === 'lesson' ? portion(c => c.lesson.id === d.id) : E.plan(CARDS, st, now()));
     else if (d.word) { const [i, j] = d.word.split('.'), x = L.find(l => l.id === d.id).homework.groups[i].items[j]; $('#w' + i).textContent = x.ru; play(x.audio); }
     else if (d.hw) { const o = load('sr.hw', {}); o[d.hw] ? delete o[d.hw] : o[d.hw] = now(); save('sr.hw', o); route(); }
@@ -481,8 +540,9 @@ note: одно короткое пояснение по-русски к ново
   function seek(v, t) { v.scrollIntoView({ block: 'center' }); const go = () => { v.currentTime = t; v.play().catch(() => {}); }; if (v.readyState) go(); else { v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } }
   document.addEventListener('keydown', e => {
     if (e.target.matches('.in')) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (e.target.id === 'ai') connect(); else if (S) checkTyped(); } return; }
-    if (e.key === 'Enter' && e.target.matches('.flip')) return turnOver(e.target);
+    if (e.key === 'Enter' && e.target.matches('.flip')) return S?.deck ? turnWord() : turnOver(e.target);
     if (!S || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (S.deck) { if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); turnWord(); } else if (/^Arrow(Left|Right)$/.test(e.key)) knew(e.key === 'ArrowRight'); return; }
     if (/^[1-4]$/.test(e.key)) { const b = S.open ? $(`#foot [data-grade="${e.key}"]`) : $(`.opt[data-opt="${e.key - 1}"]`); if (b) { e.preventDefault(); b.click(); } }
     if (e.key === ' ' && !S.open && $('[data-show]')) { e.preventDefault(); $('[data-show]').click(); }
     if (e.key.toLowerCase() === 'r' || e.key.toLowerCase() === 'к') { const p = $('.play[data-src]'); if (p) p.click(); }
@@ -490,7 +550,7 @@ note: одно короткое пояснение по-русски к ново
   function route() {
     wait++; S = null; document.body.classList.remove('session'); const [p, id] = (location.hash.slice(1) || 'today').split('/');
     document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + (p === 'lesson' || p === 'hw' ? 'lessons' : p)));
-    ({ today, lessons, lesson: () => lesson(id), hw: () => homework(id) }[p] || today)(); scrollTo(0, 0);
+    ({ today, words, lessons, lesson: () => lesson(id), hw: () => homework(id) }[p] || today)(); scrollTo(0, 0);
   }
   addGen(load('sr.gen', [])); addEventListener('hashchange', route); route();
 })();
