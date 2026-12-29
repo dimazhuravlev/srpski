@@ -26,6 +26,16 @@
   }
   const src = c => c.audio && c.audio;
 
+  /* отклик на касание: Android вибрирует, iPhone даёт один щелчок системного переключателя */
+  const SWITCH = 'switch' in HTMLInputElement.prototype;
+  const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
+  const TAP = 10, GOOD = [14, 70, 22], WRONG = 70;
+  if (SWITCH) {
+    document.body.insertAdjacentHTML('beforeend', '<input id="hp" type="checkbox" switch tabindex="-1" aria-hidden="true">');
+    const wrap = () => document.querySelectorAll('button').forEach(b => { if (!b.querySelector('.hp')) b.insertAdjacentHTML('beforeend', '<label class="hp" for="hp" aria-hidden="true"></label>'); });
+    new MutationObserver(wrap).observe(document.body, { childList: true, subtree: true }); wrap();
+  }
+
   /* экраны */
   function today() {
     const p = E.plan(CARDS, st, now()), seen = CARDS.filter(c => st[c.id]), warm = E.warmup(CARDS, st, now());
@@ -72,7 +82,7 @@
     main.innerHTML = `<h1>${esc(l.title)}</h1><p class="mute">${esc(l.summary)}</p>
       <button class="main" data-go="lesson" data-id="${l.id}">Пройти карточки урока (${l.cards.length})</button>${l.homework ? `<div style="margin-top:16px">${hwLink(l)}</div>` : ''}
       <h2>Что исправить</h2><ul class="list">${l.mistakes.map(m => mistakeLi(l, m)).join('')}</ul>
-      <h2>Правила урока</h2>${l.rules.map(r => `<details><summary>${esc(r.title)}</summary><p>${txt(r.body)}</p><ul class="list">${r.examples.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru || '')}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>`).join('')}
+      <h2>Правила урока</h2>${l.rules.map(r => `<details><summary>${esc(r.title)}</summary>${r.body.split('\n\n').map(p => `<p>${txt(p)}</p>`).join('')}<ul class="list">${r.examples.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru || '')}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>`).join('')}
       ${l.words && l.words.length ? `<h2>Слова</h2><details><summary>Слова урока (${l.words.length})</summary><ul class="list">${l.words.map(x => `<li class="pair"><span>${sr(x.sr, 'word')} <span class="mute">${esc(x.ru)}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>` : ''}
       <h2>Диалоги</h2>${l.dialogues.map(dlg).join('')}
       <h2>О себе</h2><div class="panel">${l.about.map(x => `<div class="pair" style="margin-bottom:10px"><div>${sr(x.sr, 'about')}<br><small class="mute">${esc(x.ru)}</small></div>${playBtn(l, x)}</div>`).join('')}</div>
@@ -125,7 +135,7 @@
     const c = S.q[S.i]; if (S.open) return; S.open = true;
     if ($('#bank')) $('#bank').hidden = true; if (verdict === FORGOT_MSG && $('#line')) $('#line').hidden = true;
     const full = big(sr(c.sr, S.k), c.sr);
-    const manual = ok === null;
+    const manual = ok === null; if (!manual && verdict !== FORGOT_MSG) buzz(ok ? GOOD : WRONG);
     $('#ans').innerHTML = `<div class="${manual ? 'ans' : ''}">${manual ? '' : `<p class="verdict ${ok ? 'ok' : verdict ? 'mute' : 'no'}">${verdict || (ok ? 'Верно' : 'Неверно')}</p>`}${full}
       ${c.type === 'ear' && c.ru ? `<p>${esc(c.ru)}</p>` : c.type === 'listen' ? `<p>${esc(c.answer)}</p>` : ''}${c.note ? `<p class="mute">${txt(c.note)}</p>` : ''}
       ${c.audio ? `<div class="row"><button class="play" data-src="${src(c)}">▶ Послушать</button></div>` : ''}</div>`;
@@ -152,7 +162,12 @@
   }
 
   document.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (!('opt' in b.dataset || 'check' in b.dataset)) buzz(TAP); // на ответ отклик свой, см. answer
+    if (SWITCH && e.isTrusted) setTimeout(() => b.isConnected && press(b)); else press(b); // щелчок пропадёт, если перерисовать экран сразу
+  });
+  function press(b) {
+    const d = b.dataset;
     if ('script' in d) { script = { mix: 'cyr', cyr: 'lat', lat: 'mix' }[script] || 'mix'; save('sr.script', script); const y = scrollY; route(); scrollTo(0, y); }
     else if (d.go) start(d.go === 'warm' ? E.warmup(CARDS, st, now()) : d.go === 'lesson' ? E.interleave(CARDS.filter(c => c.lesson.id === d.id)) : E.plan(CARDS, st, now()));
     else if (d.word) { const [i, j] = d.word.split('.'), x = L.find(l => l.id === d.id).homework.groups[i].items[j]; $('#w' + i).textContent = x.ru; play(x.audio); }
@@ -170,7 +185,7 @@
       $('#line').innerHTML = S.line.map(j => `<button class="chip" data-chip="${j}">${sr(S.words[j], S.k)}</button>`).join(''); $('[data-check]').disabled = !S.line.length; }
     else if ('check' in d) { const r = E.check(S.q[S.i], S.line.map(j => S.words[j]).join(' ')); answer(r !== 'no', r === 'order' ? 'Слова верные, сравните порядок' : ''); }
     else if (d.seek) { const v = $('#v'), t = +d.seek; if (v && (!d.lesson || location.hash.includes(d.lesson))) seek(v, t); else { location.hash = '#lesson/' + d.lesson; setTimeout(() => $('#v') && seek($('#v'), t), 80); } }
-  });
+  }
   function seek(v, t) { v.scrollIntoView({ block: 'center' }); const go = () => { v.currentTime = t; v.play().catch(() => {}); }; if (v.readyState) go(); else { v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } }
   document.addEventListener('keydown', e => {
     if (!S || e.metaKey || e.ctrlKey || e.altKey) return;
