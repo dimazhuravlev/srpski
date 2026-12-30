@@ -51,20 +51,20 @@
     const next = seen.length && Math.min(...seen.map(c => st[c.id].due));
     const tags = {}; CARDS.forEach(c => { if (c.gen) return; const t = tags[c.tag] ||= { n: 0, ok: 0 }; t.n++; const x = st[c.id]; if (x && x.s >= 7) t.ok++; });
     main.innerHTML = p.length
-      ? `<h1>${pl(p.length, 'карточка', 'карточки', 'карточек')} на сегодня</h1>
+      ? `<h1>${pl(p.length, 'карточка', 'карточки', 'карточек')} <span>на сегодня</span></h1>
          <p class="mute">${[due && pl(due, 'повторение', 'повторения', 'повторений'), nw && `${nw} ${nw % 10 === 1 && nw % 100 !== 11 ? 'новая' : 'новых'}`].filter(Boolean).join(' и ')}. Примерно ${Math.max(2, Math.round(p.length * .5))} мин.</p>
          <button class="main" data-go="plan">Начать</button><button class="sec wide" data-go="fresh">Новые задания</button>`
       : `<h1>На сегодня всё</h1><p class="mute">Следующее повторение ${new Date(next || now()).toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' })}.</p><button class="main" data-go="fresh">Новые задания</button>`;
     prepare();
     const hw = hwNext(); main.innerHTML += (hw ? `<div style="margin-top:16px">${hwLink(hw)}</div>` : '') + (warm.length >= 4 ? `<button class="sec wide" data-go="warm">Разминка перед уроком, 3 мин</button>` : '')
-      + `<h2>Что уже держится</h2><div>${Object.entries(tags).map(([t, x]) => `<div class="skill"><span>${esc(t)}</span><div class="bar"><i style="width:${100 * x.ok / x.n}%"></i></div><small class="mute">${x.ok} из ${x.n}</small></div>`).join('')}</div>`;
+      + `<h2>Что уже держится</h2><div class="panel">${Object.entries(tags).map(([t, x]) => `<div class="skill"><span>${esc(t)}</span><div class="bar"><i style="width:${100 * x.ok / x.n}%"></i></div><small class="mute">${x.ok} из ${x.n}</small></div>`).join('')}</div>`;
   }
 
   /* слова: карточки отдельно от заданий, со своим расписанием */
   const say = x => x.audio ? x.audio : '', wordsN = n => pl(n, 'слово', 'слова', 'слов');
   function words() {
     const p = E.deal(WORDS, ws, now()), nw = p.filter(x => !ws[x.id]).length, due = p.length - nw, left = WORDS.some(x => !ws[x.id]);
-    main.innerHTML = (p.length ? `<h1>${wordsN(p.length)} на сегодня</h1>${due && nw ? `<p class="mute">${due} повторить и ${nw} ${nw % 10 === 1 && nw % 100 !== 11 ? 'новое' : 'новых'}</p>` : ''}<button class="main" data-deck="day">Учить</button>`
+    main.innerHTML = (p.length ? `<h1>${wordsN(p.length)} <span>на сегодня</span></h1>${due && nw ? `<p class="mute">${due} повторить и ${nw} ${nw % 10 === 1 && nw % 100 !== 11 ? 'новое' : 'новых'}</p>` : ''}<button class="main" data-deck="day">Учить</button>`
       : `<h1>На сегодня всё</h1><p class="mute">Выучено: ${wordsN(known(WORDS))}</p>${left ? '<button class="main" data-deck="more">Ещё 10 слов</button>' : ''}`)
       + `<h2>Темы</h2>${DECK.map((t, i) => { const w = WORDS.filter(x => x.theme === i), n = known(w); return `<button class="skill" data-deck="${i}"><span>${esc(t.title)}</span><span class="bar"><i style="width:${100 * n / w.length}%"></i></span><small class="mute">${n} из ${w.length}</small></button>`; }).join('')}`;
   }
@@ -100,7 +100,7 @@
   }
   function wordsDone() {
     const m = S.miss.map(id => WORDS.find(x => x.id === id)), left = WORDS.some(x => !ws[x.id]); S = null; document.body.classList.remove('session');
-    main.innerHTML = `<h1>Готово</h1><p class="mute">Выучено: ${wordsN(known(WORDS))}</p>${m.length ? `<h2>Вернутся завтра</h2><ul class="list">${m.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru)}</span></span><button class="play mini" data-src="${say(x)}" aria-label="Послушать">▶</button></li>`).join('')}</ul>` : ''}
+    main.innerHTML = `<h1>Готово</h1><p class="mute">Выучено: ${wordsN(known(WORDS))}</p>${m.length ? `<h2>Вернутся завтра</h2><ul class="list panel">${m.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru)}</span></span><button class="play mini" data-src="${say(x)}" aria-label="Послушать">▶</button></li>`).join('')}</ul>` : ''}
       <p style="margin-top:24px">${left ? '<button class="main" data-deck="more">Ещё 10 слов</button>' : ''}<button class="sec wide" data-deck="list">Все темы</button></p>`;
   }
   // смахнуть: вправо помню, влево не помню
@@ -133,7 +133,7 @@
       <button class="main" data-hw="${l.id}">${hwDone(l.id) ? 'Вернуть в работу' : 'Отправлено преподавателю'}</button>`;
   }
   function lessons() {
-    main.innerHTML = `<h1>Уроки</h1><ul class="list">${L.map(l => `<li><a href="#lesson/${l.id}" style="color:inherit;text-decoration:none;display:block"><h3>${l.n}. ${esc(l.title)}</h3><span class="mute">${new Date(l.id.slice(0, 10) + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })} ${esc(l.summary)}</span></a></li>`).join('')}</ul>
+    main.innerHTML = `<h1>Уроки</h1>${L.map(l => `<a class="panel hw" href="#lesson/${l.id}"><h3>${l.n}. ${esc(l.title)}</h3><span class="mute">${new Date(l.id.slice(0, 10) + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })} ${esc(l.summary)}</span></a>`).join('')}
       <h2>Прогресс</h2><div class="row"><button class="sec" data-copy>Скопировать</button><button class="sec" data-paste>Вставить</button></div><p class="mute" id="moved" aria-live="polite" style="margin-top:12px"></p>${aiBox()}`;
   }
   /* перенос прогресса в другую установку: текстом через буфер обмена */
@@ -183,7 +183,7 @@
     main.innerHTML = `<h1>${esc(l.title)}</h1><p class="mute">${esc(l.summary)}</p>
       <button class="main" data-go="lesson" data-id="${l.id}">Задания по уроку</button>${l.homework ? `<div style="margin-top:16px">${hwLink(l)}</div>` : ''}
       <h2>Правила</h2>${l.rules.map(r => rule(l, r)).join('')}
-      ${l.words && l.words.length ? `<h2>Слова</h2><details><summary>Слова урока (${l.words.length})</summary><ul class="list">${l.words.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru)}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>` : ''}
+      ${l.words && l.words.length ? `<h2>Слова</h2><details class="panel"><summary>Слова урока (${l.words.length})</summary><ul class="list">${l.words.map(x => `<li class="pair"><span>${sr(x.sr)} <span class="mute">${esc(x.ru)}</span></span>${playBtn(l, x)}</li>`).join('')}</ul></details>` : ''}
       ${fresh.length ? `<h2>Новый диалог</h2>${fresh.map(dlg).join('')}` : ''}
       <h2>О себе</h2><div class="panel">${l.about.map(x => `<div class="pair" style="margin-bottom:10px"><div>${sr(x.sr)}<br><small class="mute">${esc(x.ru)}</small></div>${playBtn(l, x)}</div>`).join('')}</div>
       <h2>Спросить на следующем уроке</h2><ul>${l.ask.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -474,7 +474,7 @@ note: одно короткое пояснение по-русски к ново
     const m = S.miss; S = null; document.body.classList.remove('session');
     const tomorrow = CARDS.filter(c => st[c.id] && st[c.id].due <= E.dayStart(now()) + 2 * E.DAY - 1).length;
     main.innerHTML = `<h1>Готово</h1><p class="mute">${tomorrow ? `Завтра вернутся ${pl(tomorrow, 'карточка', 'карточки', 'карточек')}.` : 'Завтра повторений нет.'}</p>
-      ${m.length ? `<h2>Не далось сегодня</h2><ul class="list">${m.map(c => `<li class="pair"><span>${c.title ? esc(c.title) : sr(c.sr)}<br><small class="mute">${c.title ? TASK[c.type] : esc(c.tr || c.ru || c.answer || '')}</small></span>${src(c) ? `<button class="play mini" data-src="${esc(src(c))}" aria-label="Послушать">▶</button>` : ''}</li>`).join('')}</ul>` : ''}
+      ${m.length ? `<h2>Не далось сегодня</h2><ul class="list panel">${m.map(c => `<li class="pair"><span>${c.title ? esc(c.title) : sr(c.sr)}<br><small class="mute">${c.title ? TASK[c.type] : esc(c.tr || c.ru || c.answer || '')}</small></span>${src(c) ? `<button class="play mini" data-src="${esc(src(c))}" aria-label="Послушать">▶</button>` : ''}</li>`).join('')}</ul>` : ''}
       <p style="margin-top:24px"><button class="main" data-go="fresh">Ещё новые задания</button><button class="sec wide" data-home>На главную</button></p>`;
   }
 
