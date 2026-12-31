@@ -14,7 +14,9 @@
   }
   const plain = s => s.replace(/'/g, '');
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
-  function render(s, script) { // -> HTML: ударный звук подчёркнут
+  // короткий текст без точки в конце; «?», «!», «...» и длинные рассказы как есть
+  const bare = s => typeof s !== 'string' ? s : s.includes('\n') ? (s.split('\n').every(x => /^—/.test(x)) ? s.replace(/([^.])\.[ \t]*$/gm, '$1') : s) : s.length > 220 ? s : s.replace(/([^.])\.\s*$/, '$1');
+  function render(s, script) { // -> HTML; знак ударения в данных есть, на экране не показывается
     let out = '';
     const a = [...s];
     for (let i = 0; i < a.length; i++) {
@@ -24,7 +26,7 @@
         const rest = a.slice(i + 1).find(c => c !== "'") || '';
         t = toLatin(a[i] + rest); t = t.slice(0, t.length - toLatin(rest).length);
       }
-      out += a[i + 1] === "'" ? `<b class="st">${esc(t)}</b>` : esc(t);
+      out += esc(t);
     }
     return out;
   }
@@ -142,19 +144,19 @@
     const seen = new Set(avoid.map(norm)), out = [], t = x => typeof x === 'string' ? x.trim() : '';
     const srp = (s, max = 90) => s.length > 1 && s.length <= max && SRP.test(s) && /[а-џ]/i.test(s), rus = s => s.length > 1 && s.length < 320 && !/[<>"]/.test(s);
     const one = s => srp(s, 40) || /^[аиоуксј]$/i.test(s), uniq = a => new Set(a.map(norm)).size === a.length;
+    const says = s => s.length > 1 && s.length < 260 && !/[<>"ёйщъыьэюя]/i.test(s) && /[а-џ]/i.test(s); // пояснение по-сербски
     const three = (o, a, ok) => o.length === 3 && uniq(o) && o.includes(a) && o.every(ok);
     for (const x of Array.isArray(items) ? items : []) {
       if (!x || typeof x !== 'object') continue;
       const type = x.type, c = { type, tag: 'Новые задания', gen: true, ru: t(x.ru), sr: t(x.sr) }, list = (k, o = x) => (Array.isArray(o[k]) ? o[k] : []).map(t).filter(Boolean);
-      if (rus(t(x.note))) c.note = t(x.note);
-      if (rus(t(x.title))) c.title = t(x.title);
+      for (const k of ['note', 'title', 'to']) { if (rus(t(x[k]))) c[k] = t(x[k]); if (c[k] && says(t(x[k + 'Sr']))) c[k + 'Sr'] = t(x[k + 'Sr']); }
       let key = '';
       if (type === 'pairs') {
         c.left = list('left'); c.right = list('right'); c.rightRu = x.rightRu === true;
         if (!c.title || c.left.length < 4 || c.left.length > 6 || c.right.length !== c.left.length || !uniq(c.left) || !uniq(c.right) || !c.left.every(one) || !c.right.every(c.rightRu ? rus : one)) continue;
         delete c.sr; delete c.ru; key = 'пары ' + c.left.join(' ');
       } else if (type === 'sort') {
-        c.cols = list('cols'); c.colsRu = x.colsRu === true; const w = list('left'), into = list('right'), tr = list('lines_ru');
+        c.cols = list('cols'); c.colsRu = x.colsRu === true; if (c.colsRu && Array.isArray(x.colsSr) && x.colsSr.length === c.cols.length) c.colsSr = list('colsSr'); const w = list('left'), into = list('right'), tr = list('lines_ru');
         if (!c.title || c.cols.length < 2 || c.cols.length > 3 || !uniq(c.cols) || !c.cols.every(c.colsRu ? rus : one) || w.length < 5 || w.length > 9 || into.length !== w.length || !uniq(w) || !w.every(one) || !into.every(y => c.cols.includes(y)) || !c.cols.every(y => into.includes(y))) continue;
         c.items = w.map((y, i) => [y, into[i], tr.length === w.length && rus(tr[i]) ? tr[i] : '']); delete c.sr; delete c.ru; key = 'группы ' + w.join(' ');
       } else if (type === 'chat') {
@@ -180,7 +182,7 @@
         else if (type === 'build') { const has = new Set(words(c.sr).map(norm)); if (has.size < 3) continue; c.extra = list('extra').filter(w => srp(w, 24) && words(w).length === 1 && !has.has(norm(w))).slice(0, 2); }
         else if (type === 'turn') { c.text = t(x.text); c.to = t(x.to); c.tr = t(x.tr); if (!srp(c.text) || !rus(c.to) || c.to.length > 60 || !rus(c.tr) || norm(c.text) === norm(c.sr)) continue; }
         else if (type === 'num') { c.num = t(x.num); if (!/^\d{1,7}$/.test(c.num) || /\d/.test(c.sr)) continue; }
-        else if (type === 'story') { c.qs = (Array.isArray(x.qs) ? x.qs : []).map(y => ({ q: t(y && y.q), options: list('options', y || {}), answer: t(y && y.answer) })); if (!c.title || c.qs.length < 2 || c.qs.length > 3 || !c.qs.every(y => rus(y.q) && y.options.length === 3 && new Set(y.options).size === 3 && y.options.includes(y.answer) && y.options.every(rus))) continue; }
+        else if (type === 'story') { c.qs = (Array.isArray(x.qs) ? x.qs : []).map(y => ({ q: t(y && y.q), ...(says(t(y && y.qSr)) ? { qSr: t(y.qSr) } : {}), options: list('options', y || {}), answer: t(y && y.answer) })); if (!c.title || c.qs.length < 2 || c.qs.length > 3 || !c.qs.every(y => rus(y.q) && y.options.length === 3 && new Set(y.options).size === 3 && y.options.includes(y.answer) && y.options.every(rus))) continue; }
         else if (!['gap', 'choice', 'dict', 'form', 'order'].includes(type)) continue;
         key = c.q || c.sr;
       }
@@ -209,6 +211,6 @@
     const out = [...(more ? [] : due)]; nw.forEach((x, i) => out.splice(Math.min(out.length, i * 2 + 1), 0, x)); return out;
   }
 
-  const api = { deal, reordered, fresh, variety, targets, digits, typed, hint, fill, isCyr, merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
+  const api = { bare, deal, reordered, fresh, variety, targets, digits, typed, hint, fill, isCyr, merge, words, norm, help, check, toLatin, plain, render, esc, review, recall, plan, warmup, interleave, dayStart, DAY };
   if (typeof module !== 'undefined') module.exports = api; else root.E = api;
 })(this);
